@@ -1,6 +1,6 @@
 # Cockpit Guard
 
-基于 [jlcodes99 / Cockpit Tools](https://github.com/jlcodes99/cockpit-tools) 的非官方 Windows x64 衍生版。在 **Codex → API 服务 → 账号** 内直接管理糖果质量守护，无需另开 CandyGuard、填写账号密钥或创建唤醒任务。
+基于 [jlcodes99 / Cockpit Tools](https://github.com/jlcodes99/cockpit-tools) 的非官方 Windows x64 衍生版。在 **Codex → 进入 API 服务 → 账号池** 内直接管理糖果质量守护，无需另开 CandyGuard、填写账号密钥或创建唤醒任务。
 
 [查看发布版本](https://github.com/shiyi1290-cmd/Cockpit-Guard/releases) · [构建状态](https://github.com/shiyi1290-cmd/Cockpit-Guard/actions/workflows/guard-release.yml) · [上游版本记录](.guard-upstream.json) · [原版说明](docs/README.upstream.md)
 

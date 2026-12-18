@@ -225,3 +225,18 @@ test('only fast-forward promotion gets write access, never the build or signing 
   assert.match(workflow, /stage:\s+needs: \[prepare, frontend, rust, windows\]/);
   assert.match(workflow, /promote:\s+needs: \[prepare, stage\][\s\S]*contents: write[\s\S]*git push origin/);
 });
+
+test('production shell starts offline and the Guard binary has a distinct portable folder', (t) => {
+  const repo = path.resolve(__dirname, '../..');
+  const html = fs.readFileSync(path.join(repo, 'index.html'), 'utf8');
+  assert.match(html, /<title>Cockpit Guard<\/title>/);
+  assert.doesNotMatch(html, /<(?:link|script)\b[^>]+(?:src|href)=["']https?:\/\//i);
+  const { buildWindowsPortableArchive } = require('../release/build_windows_portable.cjs');
+  const tmp = sandbox(t);
+  const releaseDir = path.join(tmp, 'release');
+  put(path.join(releaseDir, 'cockpit-guard.exe'), 'fixture');
+  put(path.join(releaseDir, 'cockpit-cli.exe'), 'cli');
+  const zip = buildWindowsPortableArchive({ version: '1.6.2', releaseDir, outputDir: tmp });
+  assert.equal(path.basename(zip), 'Cockpit-Guard_1.6.2_x64-portable.zip');
+  assert.ok(fs.readFileSync(zip).includes(Buffer.from('Cockpit-Guard_1.6.2_x64-portable/cockpit-guard.exe')));
+});

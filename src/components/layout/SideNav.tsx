@@ -74,7 +74,7 @@ const PAGE_PLATFORM_MAP: Partial<Record<Page, PlatformId>> = {
 };
 
 const APP_DISPLAY_NAME =
-  import.meta.env.VITE_COCKPIT_TOOLS_PROFILE === 'dev' ? 'Cockpit Tools Dev' : 'Cockpit Tools';
+  import.meta.env.VITE_COCKPIT_TOOLS_PROFILE === 'dev' ? 'Cockpit Guard Dev' : 'Cockpit Guard';
 
 const CLASSIC_NAV_MIN_SCALE = 0.85;
 const CLASSIC_NAV_SCALE_EPSILON = 0.004;

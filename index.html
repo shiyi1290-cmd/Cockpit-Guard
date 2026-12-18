@@ -4,15 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Cockpit Tools</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
-      media="print"
-      onload="this.media='all'"
-    />
+    <title>Cockpit Guard</title>
     <style>
       html,
       body {
@@ -135,7 +127,7 @@
         if (!splash || !failure || !failure.hidden) return;
         var retry = failure.querySelector('button');
         if (/^zh\b/i.test(navigator.language)) {
-          failure.querySelector('p').textContent = 'Cockpit Tools 启动失败。';
+          failure.querySelector('p').textContent = 'Cockpit Guard 启动失败。';
           retry.textContent = '重新加载';
         }
         splash.querySelector('.app-boot-progress').hidden = true;
@@ -158,12 +150,12 @@
 
   <body>
     <div id="app-boot-splash" aria-hidden="true">
-      <div class="app-boot-mark">Cockpit Tools</div>
+      <div class="app-boot-mark">Cockpit Guard</div>
       <div class="app-boot-progress" data-mode="indeterminate">
         <div class="app-boot-bar" id="app-boot-bar"></div>
       </div>
       <div id="app-boot-failure" hidden>
-        <p role="alert">Cockpit Tools failed to start.</p>
+        <p role="alert">Cockpit Guard failed to start.</p>
         <button type="button">Reload</button>
       </div>
     </div>
