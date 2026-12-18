@@ -1,0 +1,233 @@
+name: Cockpit Guard · stable Windows x64
+
+on:
+  schedule:
+    - cron: '19 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Sync latest stable upstream, release current main, or validate only
+        type: choice
+        required: true
+        default: sync
+        options: [sync, release-current, validate]
+
+concurrency:
+  group: guard-stable
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.repository == 'shiyi1290-cmd/Cockpit-Guard' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    outputs:
+      build: ${{ steps.prepare.outputs.build }}
+      changed: ${{ steps.prepare.outputs.changed }}
+      commit: ${{ steps.prepare.outputs.commit }}
+      version: ${{ steps.prepare.outputs.version }}
+      stage: ${{ steps.prepare.outputs.stage }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test scripts/guard/*.test.cjs
+      - id: prepare
+        env:
+          MODE: ${{ inputs.mode || 'sync' }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/guard/sync.cjs "$MODE"
+      - uses: actions/upload-artifact@v4
+        if: steps.prepare.outputs.changed == 'true'
+        with:
+          name: guard-candidate
+          path: ${{ runner.temp }}/candidate.bundle
+          if-no-files-found: error
+          retention-days: 3
+
+  frontend:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/guard-candidate
+        with:
+          commit: ${{ needs.prepare.outputs.commit }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:release
+      - run: npm exec -- vite build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guard-frontend
+          path: dist
+          if-no-files-found: error
+          retention-days: 3
+
+  rust:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 100
+    env:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_BUILD_JOBS: '3'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/guard-candidate
+        with:
+          commit: ${{ needs.prepare.outputs.commit }}
+      - name: Linux Tauri build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libssl-dev libnm-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: guard-linux
+          cache-workspace-crates: 'false'
+          cache-on-failure: 'true'
+      - name: Guard, gateway and scheduler tests
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          printf '<!doctype html><html></html>\n' > dist/index.html
+          cargo test --locked --package cockpit-tools --lib -- codex_quality_guard quality_guard_gateway_tests \
+            --test-threads=3 | tee "$RUNNER_TEMP/guard-tests.log"
+          grep -Eq 'test result: ok\. [1-9][0-9]* passed' "$RUNNER_TEMP/guard-tests.log"
+
+  windows:
+    needs: [prepare, frontend]
+    runs-on: windows-latest
+    timeout-minutes: 140
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      VERSION: ${{ needs.prepare.outputs.version }}
+      CARGO_BUILD_JOBS: '3'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/guard-candidate
+        with:
+          commit: ${{ needs.prepare.outputs.commit }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: guard-win64
+          cache-workspace-crates: 'false'
+          cache-on-failure: 'true'
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: guard-frontend
+          path: dist
+      - name: Build unsigned installer and portable (no signing key)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .tmp unsigned
+          printf '%s\n' '{"build":{"beforeBuildCommand":"node scripts/prepare-tauri.cjs"},"bundle":{"createUpdaterArtifacts":false}}' > .tmp/guard-build.json
+          node scripts/tauri.cjs build --ci --target x86_64-pc-windows-msvc --bundles nsis --config .tmp/guard-build.json
+          release=target/x86_64-pc-windows-msvc/release
+          node scripts/release/build_windows_portable.cjs --version "$VERSION" --release-dir "$release" --output-dir portable
+          cp "$release"/bundle/nsis/*-setup.exe "unsigned/Cockpit-Guard_${VERSION}_x64-setup.exe"
+          cp portable/*.zip "unsigned/Cockpit-Guard_${VERSION}_x64-portable.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guard-windows-unsigned
+          path: unsigned
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  stage:
+    needs: [prepare, frontend, rust, windows]
+    if: needs.prepare.outputs.stage == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: guard-windows-unsigned
+          path: ${{ runner.temp }}/pending
+      - name: Bind unsigned assets to the tested commit, run and version
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/pending"
+          file "Cockpit-Guard_${VERSION}_x64-setup.exe" | grep -q 'PE32'
+          unzip -tq "Cockpit-Guard_${VERSION}_x64-portable.zip"
+          sha256sum -- *.exe *.zip > SHA256SUMS.pending
+          jq -n --arg repo "$GITHUB_REPOSITORY" --arg base "$GITHUB_SHA" --arg commit "$COMMIT" \
+            --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg version "$VERSION" \
+            '{repo:$repo, base:$base, commit:$commit, run:$run, attempt:$attempt, version:$version}' > provenance.json
+          echo "### Ready for local signing: v$VERSION · $COMMIT · run $GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guard-signing-input
+          path: ${{ runner.temp }}/pending
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+          overwrite: true
+
+  promote:
+    needs: [prepare, stage]
+    if: needs.prepare.outputs.changed == 'true' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: guard-candidate
+          path: ${{ runner.temp }}/guard-source
+      - name: Fast-forward only; do not execute the candidate or publish a release
+        env:
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags "$RUNNER_TEMP/guard-source/candidate.bundle" refs/heads/guard-candidate
+          test "$(git rev-parse FETCH_HEAD)" = "$COMMIT"
+          test "$(git rev-parse "$COMMIT^")" = "$GITHUB_SHA"
+          git diff --exit-code "$GITHUB_SHA" "$COMMIT" -- .github scripts/guard
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin "$COMMIT:refs/heads/main"

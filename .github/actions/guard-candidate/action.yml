@@ -1,0 +1,25 @@
+name: Restore tested source
+description: Restore the exact same immutable candidate in each read-only build job.
+inputs:
+  commit:
+    description: Candidate commit from prepare
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v4
+      if: inputs.commit != github.sha
+      with:
+        name: guard-candidate
+        path: ${{ runner.temp }}/guard-source
+    - shell: bash
+      env:
+        EXPECTED: ${{ inputs.commit }}
+      run: |
+        set -euo pipefail
+        if [[ "$EXPECTED" != "$GITHUB_SHA" ]]; then
+          git fetch --no-tags "$RUNNER_TEMP/guard-source/candidate.bundle" refs/heads/guard-candidate
+          test "$(git rev-parse FETCH_HEAD)" = "$EXPECTED"
+          git checkout --detach "$EXPECTED"
+        fi
+        test "$(git rev-parse HEAD)" = "$EXPECTED"
