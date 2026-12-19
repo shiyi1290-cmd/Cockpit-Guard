@@ -1,0 +1,198 @@
+name: Cockpit Tools + Quality Guard · Windows portable
+
+on:
+  schedule:
+    - cron: '19 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: guard-overlay-stable
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: github.repository == 'shiyi1290-cmd/Cockpit-Guard' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+      tag: ${{ steps.plan.outputs.tag }}
+      commit: ${{ steps.plan.outputs.commit }}
+      tree: ${{ steps.plan.outputs.tree }}
+      resources: ${{ steps.resources.outputs.resources }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test scripts/overlay.test.cjs
+      - run: python3 scripts/overlay-package-test.py
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ vars.GUARD_OVERLAY_PUBLISH }}
+        run: node scripts/overlay.cjs plan
+      - id: resources
+        if: steps.plan.outputs.build == 'true'
+        run: python3 scripts/overlay-package.py pin
+
+  gate:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      TREE: ${{ needs.plan.outputs.tree }}
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_BUILD_JOBS: '3'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - run: node scripts/overlay.cjs stage
+      - name: Install Tauri build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libssl-dev libnm-dev patchelf
+      - name: Typecheck, UI tests, release tests, production build
+        working-directory: app
+        run: |
+          set -euo pipefail
+          npm ci --prefer-offline --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run test:release
+          npm exec -- vite build
+          grep -rq 'codex_quality_guard_get_state' dist/assets
+      - name: Native Guard and gateway tests cannot be empty
+        working-directory: app
+        run: |
+          set -euo pipefail
+          suites=(codex_quality_guard quality_guard_gateway_tests)
+          cargo test --locked --package cockpit-tools --lib -- "${suites[@]}" \
+            --test-threads=3 | tee "$RUNNER_TEMP/guard-tests.log"
+          for suite in "${suites[@]}"; do
+            grep -Eq "^test .*::${suite}::.* [.][.][.] ok$" "$RUNNER_TEMP/guard-tests.log"
+          done
+
+  windows:
+    needs: [plan, gate]
+    runs-on: windows-latest
+    timeout-minutes: 150
+    outputs:
+      zipsha: ${{ steps.package.outputs.zipsha }}
+    env:
+      RESOURCES: ${{ needs.plan.outputs.resources }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      TREE: ${{ needs.plan.outputs.tree }}
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      CARGO_BUILD_JOBS: '3'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: node scripts/overlay.cjs stage
+      - name: Build tested tree without updater signing or publishing an installer
+        shell: bash
+        working-directory: app
+        run: |
+          set -euo pipefail
+          npm ci --prefer-offline --no-audit --no-fund
+          mkdir -p .tmp ../portable
+          printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > .tmp/overlay.json
+          node scripts/tauri.cjs build --ci --target x86_64-pc-windows-msvc --bundles nsis --config .tmp/overlay.json
+          grep -rq 'codex_quality_guard_get_state' dist/assets
+          version="${TAG#v}"
+          node scripts/release/build_windows_portable.cjs --version "$version" \
+            --release-dir target/x86_64-pc-windows-msvc/release --output-dir .tmp
+          cp ".tmp/Cockpit.Tools_${version}_x64-portable.zip" "../portable/Cockpit-Tools-Guard_${version}_x64-portable.zip"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: package
+        name: Include mapped Tauri resources, compare SHA-256 and verify Windows binaries
+        run: python scripts/overlay-package.py windows portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guard-overlay-win64
+          path: portable/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  promote:
+    needs: [plan, gate, windows]
+    if: github.repository == 'shiyi1290-cmd/Cockpit-Guard' && github.ref == 'refs/heads/main' && needs.plan.outputs.build == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      TREE: ${{ needs.plan.outputs.tree }}
+      PUBLISH: ${{ needs.plan.outputs.publish }}
+      RESOURCES: ${{ needs.plan.outputs.resources }}
+      ZIP_SHA: ${{ needs.windows.outputs.zipsha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: guard-overlay-win64
+          path: ${{ runner.temp }}/portable
+      - name: Verify ZIP and digest without executing or extracting any upstream code
+        run: |
+          set -euo pipefail
+          python3 scripts/overlay-package.py verify "$RUNNER_TEMP/portable"
+          (cd "$RUNNER_TEMP/portable" && sha256sum -c SHA256SUMS.txt)
+          node scripts/overlay.cjs promote
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - name: Publish a separate, non-latest portable ZIP only when enabled
+        if: needs.plan.outputs.publish == 'true' && vars.GUARD_OVERLAY_PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/portable"
+          gh release create "overlay-$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --latest=false --title "Cockpit Tools + Quality Guard $TAG (Windows x64, unofficial)" \
+            --notes "非官方便携版。请先备份数据并完全退出原版，再解压到独立目录。沿用当前用户的原版账号库。不会自动安装；不覆盖旧 Guard 更新渠道。" \
+            -- *.zip SHA256SUMS.txt overlay.json
+      - name: Advance only the tested pin, never force-push or commit upstream files
+        env:
+          DEPLOY: ${{ vars.GUARD_OVERLAY_PUBLISH }}
+        run: |
+          set -euo pipefail
+          if [[ "$PUBLISH" == true && "$DEPLOY" != true ]]; then exit 1; fi
+          git add -- overlay/tested.json
+          if git diff --cached --quiet; then exit 0; fi
+          test "$(git diff --cached --name-only)" = overlay/tested.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Verify Guard overlay on $TAG ($COMMIT)"
+          git push origin HEAD:refs/heads/main

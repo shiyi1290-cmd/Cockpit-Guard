@@ -1,8 +1,6 @@
 name: Cockpit Guard · stable Windows x64
 
 on:
-  schedule:
-    - cron: '19 */6 * * *'
   workflow_dispatch:
     inputs:
       mode:

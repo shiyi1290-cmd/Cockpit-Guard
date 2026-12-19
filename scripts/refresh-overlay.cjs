@@ -1,0 +1,11 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { patchDigest } = require('./overlay.cjs');
+const root = path.resolve(__dirname, '..', 'overlay');
+const bytes = fs.readFileSync(process.argv[2]);
+const pin = JSON.parse(fs.readFileSync(path.join(root, 'base.json')));
+pin.patchSha256 = patchDigest(bytes);
+fs.writeFileSync(path.join(root, 'guard.patch'), bytes);
+fs.writeFileSync(path.join(root, 'base.json'), JSON.stringify(pin, null, 2) + '\n');
+console.log('Updated ' + pin.tag + ' patch SHA-256: ' + pin.patchSha256);
