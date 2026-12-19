@@ -4937,14 +4937,81 @@ index 0000000000000000000000000000000000000000..e9f7b60f45e1714d5ef78a10ca438627
 +}
 diff --git a/src/components/codex/CodexQualityGuardPanel.css b/src/components/codex/CodexQualityGuardPanel.css
 new file mode 100644
-index 0000000000000000000000000000000000000000..30de3a0aacd8caeb75ad2cbe93e8684ea6086e4b
+index 0000000000000000000000000000000000000000..d3864bd6bbe2c37bcfefe7af3e8955502456c221
 --- /dev/null
 +++ b/src/components/codex/CodexQualityGuardPanel.css
-@@ -0,0 +1,543 @@
+@@ -0,0 +1,622 @@
 +.codex-quality-guard-panel {
 +  grid-column: 1 / -1;
 +  display: grid;
 +  gap: 12px;
++}
++
++.codex-quality-guard-panel[data-expanded="false"] {
++  padding-block: 9px;
++}
++
++.codex-quality-guard-panel .codex-quality-guard-header {
++  flex-flow: row nowrap;
++  align-items: center;
++  gap: 8px;
++  margin-bottom: 0;
++}
++
++.codex-quality-guard-header .codex-quality-guard-switch {
++  flex: none;
++  white-space: nowrap;
++}
++
++.codex-quality-guard-header h2 {
++  margin: 0;
++  flex-wrap: wrap;
++}
++
++.codex-quality-guard-toggle {
++  display: inline-flex;
++  align-items: center;
++  gap: 7px;
++  min-width: 0;
++  padding: 4px 0;
++  border: 0;
++  border-radius: var(--radius-sm);
++  background: transparent;
++  color: inherit;
++  font: inherit;
++  text-align: start;
++  cursor: pointer;
++}
++
++.codex-quality-guard-toggle svg {
++  flex: none;
++}
++
++.codex-quality-guard-toggle:hover {
++  color: var(--primary);
++}
++
++.codex-quality-guard-toggle:focus-visible {
++  outline: 2px solid var(--primary);
++  outline-offset: 3px;
++}
++
++.codex-quality-guard-body:not([hidden]) {
++  display: grid;
++  gap: 12px;
++  min-width: 0;
++}
++
++.codex-quality-guard-overview {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++  gap: 8px;
++}
++
++.codex-quality-guard-overview .codex-api-service-panel-desc {
++  margin: 0;
 +}
 +
 +.codex-quality-guard-head-left {
@@ -5022,7 +5089,19 @@ index 0000000000000000000000000000000000000000..30de3a0aacd8caeb75ad2cbe93e8684e
 +  min-width: 0;
 +}
 +
-+.codex-quality-guard-field > span {
++.codex-quality-guard-duration-row {
++  display: flex;
++  align-items: center;
++  gap: 6px;
++  min-width: 0;
++}
++
++.codex-quality-guard-duration-row input[type="number"] {
++  flex: 0 0 max(42%, 74px);
++  padding-inline: 6px;
++}
++
++.codex-quality-guard-field > :is(span, label) {
 +  color: var(--text-secondary);
 +  font-size: 11.5px;
 +  font-weight: 650;
@@ -5486,19 +5565,21 @@ index 0000000000000000000000000000000000000000..30de3a0aacd8caeb75ad2cbe93e8684e
 +}
 diff --git a/src/components/codex/CodexQualityGuardPanel.test.ts b/src/components/codex/CodexQualityGuardPanel.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..03bba7d9cb2c13766672d49b4dae375c966e3925
+index 0000000000000000000000000000000000000000..b2628586ca5e45ce51cf7df2a26d61b78ab02874
 --- /dev/null
 +++ b/src/components/codex/CodexQualityGuardPanel.test.ts
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,201 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
-+import { createElement } from "react";
++import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
++import { loadHookModule, settlePromises } from "../../../tests/helpers/reactHookHarness";
++import * as guardService from "../../services/codexQualityGuardService";
 +import { renderToStaticMarkup } from "react-dom/server";
 +import { createInstance } from "i18next";
 +import { I18nextProvider } from "react-i18next";
 +import zh from "../../locales/zh-CN.json";
 +import { DEFAULT_QUALITY_GUARD_CONFIG } from "../../services/codexQualityGuardService";
-+import type { CodexQualityGuardState } from "../../types/codexQualityGuard";
++import type { CodexQualityGuardConfig, CodexQualityGuardState } from "../../types/codexQualityGuard";
 +import { CodexQualityGuardPanel } from "./CodexQualityGuardPanel";
 +
 +async function renderGuard(status: CodexQualityGuardState["activityStatus"], extra: Partial<CodexQualityGuardState> = {}) {
@@ -5533,23 +5614,168 @@ index 0000000000000000000000000000000000000000..03bba7d9cb2c13766672d49b4dae375c
 +  }
 +});
 +
-+test("both in-flight accounts are visible; HTTP 429 blocks new probes", async () => {
++test("both in-flight accounts are listed in the details; 429 remains above the folded body", async () => {
 +  const busy = await renderGuard("active", { runningProbeAccountIds: ["a", "b"] });
 +  assert.match(busy, /member-a, member-b/);
 +  const limited = await renderGuard("active", { rateLimitedUntil: Date.now() + 1_800_000 });
 +  assert.match(limited, /HTTP 429/);
++  assert.ok(limited.indexOf("HTTP 429") < limited.indexOf("codex-quality-guard-body"));
++  assert.match(limited, /<button type="button" class="codex-quality-guard-toggle" aria-expanded="false"/);
 +  for (const markup of [busy, limited]) {
 +    const button = markup.match(/<button[^>]*>(?:(?!<\/button>)[\s\S])*?立即检测<\/button>/);
 +    assert.ok(button);
 +    assert.match(button[0], /disabled/);
 +  }
 +});
++
++type Control = ReactElement<{
++  children?: ReactNode; className?: string; name?: string; role?: string; id?: string;
++  initial?: number; value?: string; hidden?: boolean; min?: number; max?: number;
++  step?: number; required?: boolean; "aria-controls"?: string; "aria-expanded"?: boolean;
++  onClick?: () => void;
++  onChange?: (event: { target: { value?: string; checked?: boolean } }) => void;
++  onSubmit?: (event: { preventDefault: () => void; currentTarget: FormData }) => void;
++}>;
++
++function controls(tree: ReactNode): Control[] {
++  return Children.toArray(tree).flatMap((child) => isValidElement<Control["props"]>(child)
++    ? [child, ...controls(child.props.children)] : []);
++}
++
++async function interactiveGuard(config = DEFAULT_QUALITY_GUARD_CONFIG, quarantined = false) {
++  const i18n = createInstance();
++  await i18n.init({ lng: "zh-CN", resources: { "zh-CN": { translation: zh } } });
++  const updates: CodexQualityGuardConfig[] = [];
++  const probes: boolean[] = [];
++  const noop = () => {};
++  const h = loadHookModule(new URL("./CodexQualityGuardPanel.tsx", import.meta.url), {
++    "react-i18next": { useTranslation: () => ({ t: i18n.t.bind(i18n), i18n }) },
++    "react-dom": { createPortal: (node: ReactNode) => node },
++    "../../hooks/useEscClose": { useEscCloseTopmost: noop },
++    "../../hooks/useModalFocusTrap": { useModalFocusTrap: noop },
++    "../../hooks/useModalScrollLock": { useModalScrollLock: noop },
++    "../../services/codexQualityGuardService": guardService,
++  }, { document: { body: {} }, FormData: function (data: FormData) { return data; } });
++  h.render(() => {
++    const panel = h.exports.CodexQualityGuardPanel({
++      qualityState: { config, activityStatus: config.enabled ? "waiting" : "disabled", accounts: {} },
++      collection: { qualityQuarantinedAccountIds: quarantined ? ["a"] : [] },
++      eligibleMemberCount: 3, busy: false, modelIds: [], formatDateTime: String,
++      onUpdateConfig: async (next: CodexQualityGuardConfig) => { updates.push(next); return "updated"; },
++      onProbePool: async (only: boolean) => { probes.push(only); },
++    });
++    // Run the seven field components in their stable form order inside the hook harness.
++    const fields = controls(panel).filter((item) => item.props.initial !== undefined)
++      .map(({ type, props }) => (type as (p: typeof props) => ReactNode)(props));
++    return { panel, fields };
++  });
++  const all = () => controls(h.flush().panel);
++  const byClass = (name: string) => all().find((item) => item.props.className?.split(" ").includes(name))!.props;
++  const toggle = () => byClass("codex-quality-guard-toggle").onClick!();
++  const settings = () => controls(byClass("codex-quality-guard-overview").children)
++    .find((item) => item.type === "button")!.props.onClick!();
++  const field = (index: number) => controls(h.flush().fields[index]);
++  const select = (index: number) => field(index).find((item) => item.type === "select")!.props;
++  const number = (index: number) => field(index).find((item) => item.type === "input")?.props;
++  const choose = (index: number, value: string) => select(index).onChange!({ target: { value } });
++  return { all, byClass, toggle, settings, select, number, choose, updates, probes };
++}
++
++test("the disclosure never toggles detection, and folding either level retains edits until cancel", async () => {
++  const g = await interactiveGuard();
++  const title = g.byClass("codex-quality-guard-toggle");
++  assert.equal(title["aria-expanded"], false);
++  assert.equal(title["aria-controls"], g.byClass("codex-quality-guard-body").id);
++  assert.equal(g.byClass("codex-quality-guard-body").hidden, true);
++  assert.ok(controls(g.byClass("codex-quality-guard-header").children).some((n) => n.props.role === "switch"));
++  g.toggle();
++  g.settings();
++  g.choose(0, "custom");
++  g.number(0)!.onChange!({ target: { value: "11" } });
++  g.toggle();
++  assert.equal(g.byClass("codex-quality-guard-body").hidden, true);
++  g.toggle();
++  assert.equal(g.byClass("codex-quality-guard-toggle")["aria-expanded"], true);
++  g.settings();
++  assert.equal(g.byClass("codex-quality-guard-settings").hidden, true);
++  g.settings();
++  assert.equal(g.number(0)?.value, "11");
++  g.all().find((n) => n.type === "button" && n.props.children === zh.common.cancel)!.props.onClick!();
++  assert.equal(g.all().some((n) => n.type === "form"), false);
++  assert.equal(g.updates.length + g.probes.length, 0);
++});
++
++test("non-preset durations reopen as custom, retaining one successful control and the original range per field", async () => {
++  const g = await interactiveGuard({
++    ...DEFAULT_QUALITY_GUARD_CONFIG, patrolIntervalMinutes: 420, idleTimeoutMinutes: 37,
++    suspectedRetestMinutes: 7, recoveryIntervalsMinutes: [17, 31, 63, 9999],
++  });
++  g.toggle();
++  g.settings();
++  const names = ["hours", "idleTimeoutMinutes", "suspectedRetestMinutes", ...Array(4).fill("recoveryMinutes")];
++  const presets = ["6", "30", "5", "30", "60", "120", "240"];
++  [7, 37, 7, 17, 31, 63, 9999].forEach((value, i) => {
++    assert.equal(g.select(i).value, "custom");
++    assert.equal(g.select(i).name, undefined);
++    const input = g.number(i)!;
++    assert.equal(input.name, names[i]);
++    assert.equal(input.value, String(value));
++    assert.deepEqual([input.required, input.step, input.min, input.max], [true, 1, 1, i === 0 ? 168 : i < 3 ? 1440 : 10080]);
++    assert.ok(controls(g.select(i).children).some((n) => String(n.props.value) === presets[i]));
++    g.choose(i, presets[i]);
++    assert.equal(g.select(i).name, names[i]);
++    assert.equal(g.number(i), undefined);
++    g.choose(i, "custom");
++    assert.equal(g.number(i)?.value, String(value));
++  });
++});
++
++test("mixed durations keep form ordering; descending recovery intervals block save even after folding", async () => {
++  const g = await interactiveGuard();
++  g.toggle();
++  g.settings();
++  g.choose(0, "12");
++  g.choose(2, "custom");
++  g.number(2)!.onChange!({ target: { value: "7" } });
++  const submit = async () => {
++    const data = new FormData();
++    for (const [key, value] of Object.entries({ mode: "monitor_only", probeModel: "gpt-5.4",
++      reasoningEffort: "high", probeConcurrency: "2" })) data.set(key, value);
++    for (let i = 0; i < 7; i++) {
++      const control = g.number(i) ?? g.select(i);
++      data.append(control.name!, control.value!);
++    }
++    g.byClass("codex-quality-guard-settings").onSubmit!({ preventDefault() {}, currentTarget: data });
++    await settlePromises();
++  };
++  g.choose(3, "120");
++  await submit();
++  g.toggle();
++  assert.ok(g.all().some((item) => item.props.role === "alert"));
++  assert.equal(g.updates.length, 0);
++  g.toggle();
++  g.choose(3, "15");
++  await submit();
++  assert.deepEqual(g.updates, [{ ...DEFAULT_QUALITY_GUARD_CONFIG, patrolIntervalMinutes: 720,
++    suspectedRetestMinutes: 7, recoveryIntervalsMinutes: [15, 60, 120, 240] }]);
++  assert.equal(g.byClass("codex-quality-guard-body").hidden, false);
++  assert.equal(g.all().some((item) => item.type === "form" || item.props.role === "alert"), false);
++  assert.equal(g.probes.length, 0);
++});
++
++test("a closed panel still asks for confirmation before disabling a quarantined pool", async () => {
++  const g = await interactiveGuard({ ...DEFAULT_QUALITY_GUARD_CONFIG, enabled: true }, true);
++  g.all().find((item) => item.props.role === "switch")!.props.onChange!({ target: { checked: false } });
++  assert.equal(g.byClass("codex-quality-guard-body").hidden, true);
++  assert.ok(g.all().some((item) => item.props.role === "alertdialog"));
++  assert.equal(g.updates.length + g.probes.length, 0);
++});
 diff --git a/src/components/codex/CodexQualityGuardPanel.tsx b/src/components/codex/CodexQualityGuardPanel.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..c7fc69846bce322bbd634870b6831abd9e37274a
+index 0000000000000000000000000000000000000000..e7f8105d56cd1ab23ccde65f56a4fd7cb3016a06
 --- /dev/null
 +++ b/src/components/codex/CodexQualityGuardPanel.tsx
-@@ -0,0 +1,856 @@
+@@ -0,0 +1,908 @@
 +import { useEffect, useId, useMemo, useRef, useState } from "react";
 +import { createPortal } from "react-dom";
 +import {
@@ -5888,6 +6114,49 @@ index 0000000000000000000000000000000000000000..c7fc69846bce322bbd634870b6831abd
 +  );
 +}
 +
++const durationFields = {
++  hours: { max: 168, presets: [1, 2, 3, 4, 6, 8, 12, 24, 48, 72, 168] },
++  idleTimeoutMinutes: { max: 1440, presets: [5, 10, 15, 30, 45, 60, 90, 120, 180, 240] },
++  suspectedRetestMinutes: { max: 1440, presets: [1, 3, 5, 10, 15, 30, 60] },
++  recoveryMinutes: { max: 10080, presets: [5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 360, 720, 1440] },
++};
++
++function GuardDurationField({ name, label, initial }: {
++  name: keyof typeof durationFields;
++  label: string;
++  initial: number;
++}) {
++  const { t, i18n } = useTranslation();
++  const id = useId();
++  const { max, presets } = durationFields[name];
++  const [choice, setChoice] = useState(() => presets.includes(initial) ? String(initial) : "custom");
++  const [draft, setDraft] = useState(() => choice === "custom" ? String(initial) : "");
++  const custom = choice === "custom";
++  const customLabel = t("settings.general.autoRefreshCustom");
++  const formatter = useMemo(() => new Intl.NumberFormat(i18n.language, {
++    style: "unit", unit: name === "hours" ? "hour" : "minute", unitDisplay: "long",
++  }), [i18n.language, name]);
++
++  return (
++    <div className="codex-quality-guard-field codex-quality-guard-duration" data-field={name}>
++      <label htmlFor={id}>{label}</label>
++      <div className="codex-quality-guard-duration-row">
++        {/* Only the active control contributes to FormData, including each recovery step. */}
++        <select id={id} name={custom ? undefined : name} value={choice}
++          onChange={(event) => setChoice(event.target.value)}>
++          {presets.map((n) => <option key={n} value={n}>{formatter.format(n)}</option>)}
++          <option value="custom">{customLabel}</option>
++        </select>
++        {custom && (
++          <input type="number" name={name} required min={1} max={max} step={1}
++            aria-label={label + " · " + customLabel} placeholder={"1–" + max}
++            value={draft} onChange={(event) => setDraft(event.target.value)} />
++        )}
++      </div>
++    </div>
++  );
++}
++
 +export interface CodexQualityGuardPanelProps {
 +  qualityState: CodexQualityGuardState | null;
 +  collection: CodexLocalAccessCollection | null;
@@ -5932,7 +6201,11 @@ index 0000000000000000000000000000000000000000..c7fc69846bce322bbd634870b6831abd
 +  const [historyExpanded, setHistoryExpanded] = useState(false);
 +  const [selectedEvidence, setSelectedEvidence] =
 +    useState<CodexQualityGuardProbeRecord | null>(null);
-+  const [settingsOpen, setSettingsOpen] = useState(false);
++  const [expanded, setExpanded] = useState(false);
++  const bodyId = useId();
++  // Folding hides the mounted form. Only cancel or a successful save discards the draft.
++  const [settingsView, setSettingsView] = useState<"closed" | "open" | "folded">("closed");
++  const settingsOpen = settingsView === "open";
 +  const [invalidSettings, setInvalidSettings] = useState(false);
 +  const modelListId = useId();
 +  const [nowMs, setNowMs] = useState(() => Date.now());
@@ -6024,12 +6297,17 @@ index 0000000000000000000000000000000000000000..c7fc69846bce322bbd634870b6831abd
 +    );
 +  };
 +
++  const closeSettings = () => {
++    setSettingsView("closed");
++    setInvalidSettings(false);
++  };
++
 +  const saveSettings = async (form: HTMLFormElement) => {
 +    const next = readQualityGuardSettings(config, new FormData(form));
 +    setInvalidSettings(!next);
 +    if (!next) return;
 +    const outcome = await onUpdateConfig(next);
-+    if (outcome === "updated") setSettingsOpen(false);
++    if (outcome === "updated") closeSettings();
 +  };
 +
 +  const breakerMs = normalizeQualityGuardTimestampMs(
@@ -6052,43 +6330,36 @@ index 0000000000000000000000000000000000000000..c7fc69846bce322bbd634870b6831abd
 +  const nextPatrol = visibleNextPatrol(qualityState);
 +
 +  return (
-+    <section className="codex-api-service-panel codex-quality-guard-panel">
-+      <div className="codex-api-service-panel-head">
++    <section className="codex-api-service-panel codex-quality-guard-panel" data-expanded={expanded}>
++      <div className="codex-api-service-panel-head codex-quality-guard-header">
 +        <div className="codex-quality-guard-head-left">
 +          <h2 className="codex-api-service-title-with-icon">
-+            <ShieldCheck size={16} />
-+            {t("codex.qualityGuard.title")}
++            <button type="button" className="codex-quality-guard-toggle"
++              aria-expanded={expanded} aria-controls={bodyId}
++              onClick={() => setExpanded((open) => !open)}>
++              <ShieldCheck size={16} aria-hidden="true" />
++              {t("codex.qualityGuard.title")}
++              {expanded
++                ? <ChevronUp size={15} aria-hidden="true" />
++                : <ChevronDown size={15} aria-hidden="true" />}
++            </button>
 +            {qualityState && (
 +              <span className="codex-api-service-pill muted" role="status">
 +                {activityLabels[qualityState.activityStatus]}
 +              </span>
 +            )}
 +          </h2>
-+          <p className="codex-api-service-panel-desc">
-+            {t("codex.qualityGuard.desc", {
-+              hours: config.patrolIntervalMinutes / 60,
-+              idle: config.idleTimeoutMinutes,
-+            })}
-+          </p>
 +        </div>
-+        <div className="codex-api-service-head-actions">
-+          <button type="button" className="btn btn-secondary btn-sm" aria-expanded={settingsOpen}
++        <label className="codex-quality-guard-switch">
++          <span>{t("codex.qualityGuard.enabledLabel")}</span>
++          <input
++            type="checkbox"
++            role="switch"
++            checked={config.enabled}
 +            disabled={controlsDisabled}
-+            onClick={() => { setSettingsOpen((open) => !open); setInvalidSettings(false); }}>
-+            {t("codex.qualityGuard.settings")}
-+            {settingsOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-+          </button>
-+          <label className="codex-quality-guard-switch">
-+            <span>{t("codex.qualityGuard.enabledLabel")}</span>
-+            <input
-+              type="checkbox"
-+              role="switch"
-+              checked={config.enabled}
-+              disabled={controlsDisabled}
-+              onChange={(event) => handleToggleEnabled(event.target.checked)}
-+            />
-+          </label>
-+        </div>
++            onChange={(event) => handleToggleEnabled(event.target.checked)}
++          />
++        </label>
 +      </div>
 +
 +      {loadError && (
@@ -6109,93 +6380,6 @@ index 0000000000000000000000000000000000000000..c7fc69846bce322bbd634870b6831abd
 +        </div>
 +      )}
 +
-+      <div className="codex-quality-guard-schedule">
-+        <span>{config.mode === "auto_quarantine"
-+          ? t("codex.qualityGuard.modes.auto_quarantine") : t("codex.qualityGuard.modes.monitor_only")}</span>
-+        <span>{t("codex.qualityGuard.lastProbe", { time: formatDateTime(recentHistory[0]?.createdAt) })}</span>
-+        <span>{t("codex.qualityGuard.nextPatrol", { time: nextPatrol ? formatDateTime(nextPatrol) : "—" })}</span>
-+        <span>{t("codex.qualityGuard.perRound", { count: eligibleMemberCount })}</span>
-+      </div>
-+
-+      {settingsOpen && (
-+        <form className="codex-quality-guard-settings" onSubmit={(event) => {
-+          event.preventDefault();
-+          void saveSettings(event.currentTarget);
-+        }}>
-+          <fieldset disabled={controlsDisabled || roundBusy}>
-+            <div className="codex-quality-guard-controls">
-+              <label className="codex-quality-guard-field">
-+                <span>{t("codex.qualityGuard.modeLabel")}</span>
-+                <select name="mode" defaultValue={config.mode}>
-+                  <option value="monitor_only">{t("codex.qualityGuard.modes.monitor_only")}</option>
-+                  <option value="auto_quarantine">{t("codex.qualityGuard.modes.auto_quarantine")}</option>
-+                </select>
-+              </label>
-+              <label className="codex-quality-guard-field">
-+                <span>{t("codex.qualityGuard.patrolIntervalLabel")}</span>
-+                <input type="number" name="hours" required min="1" max="168"
-+                  defaultValue={config.patrolIntervalMinutes / 60} />
-+              </label>
-+              <label className="codex-quality-guard-field">
-+                <span>{t("codex.qualityGuard.idleMinutes")}</span>
-+                <input type="number" name="idleTimeoutMinutes" required min="1" max="1440"
-+                  defaultValue={config.idleTimeoutMinutes} />
-+              </label>
-+              <label className="codex-quality-guard-field">
-+                <span>{t("codex.qualityGuard.probeModelLabel")}</span>
-+                <input name="probeModel" defaultValue={config.probeModel} list={modelListId} required
-+                  placeholder={t("codex.qualityGuard.customModelPlaceholder")} autoComplete="off" />
-+                <datalist id={modelListId}>
-+                  {buildQualityGuardProbeModelOptions(modelIds, config.probeModel).map((model) => (
-+                    <option value={model} key={model} />
-+                  ))}
-+                </datalist>
-+              </label>
-+              <label className="codex-quality-guard-field">
-+                <span>{t("codex.qualityGuard.reasoningEffortLabel")}</span>
-+                <select name="reasoningEffort" defaultValue={config.reasoningEffort}>
-+                  {QUALITY_GUARD_REASONING_EFFORTS.map((effort) => (
-+                    <option value={effort} key={effort}>{t(reasoningEffortKey(effort))}</option>
-+                  ))}
-+                </select>
-+              </label>
-+              <label className="codex-quality-guard-field">
-+                <span>{t("codex.qualityGuard.concurrency")}</span>
-+                <select name="probeConcurrency" defaultValue={config.probeConcurrency}>
-+                  <option value="1">1</option>
-+                  <option value="2">2</option>
-+                </select>
-+              </label>
-+            </div>
-+            <details className="codex-quality-guard-advanced"
-+              onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
-+              <summary>{t("codex.qualityGuard.advanced")}</summary>
-+              <div className="codex-quality-guard-controls">
-+                <label className="codex-quality-guard-field">
-+                  <span>{t("codex.qualityGuard.confirmMinutes")}</span>
-+                  <input type="number" name="suspectedRetestMinutes" min="1" max="1440" required
-+                    defaultValue={config.suspectedRetestMinutes} />
-+                </label>
-+                {config.recoveryIntervalsMinutes.map((n, index) => (
-+                  <label className="codex-quality-guard-field" key={index}>
-+                    <span>{t("codex.qualityGuard.recoveryStep", { step: index + 1 })}</span>
-+                    <input type="number" name="recoveryMinutes" min="1" max="10080" required defaultValue={n} />
-+                  </label>
-+                ))}
-+              </div>
-+            </details>
-+            {invalidSettings && (
-+              <div role="alert" className="codex-api-service-message error">{t("codex.qualityGuard.invalidSettings")}</div>
-+            )}
-+            <div className="codex-api-service-head-actions">
-+              <button type="button" className="btn btn-secondary btn-sm"
-+                onClick={() => setSettingsOpen(false)}>{t("common.cancel")}</button>
-+              <button type="submit" className="btn btn-primary btn-sm">{t("common.save")}</button>
-+            </div>
-+          </fieldset>
-+        </form>
-+      )}
-+
 +      {coolingDown && (
 +        <div className="codex-api-service-message warning" role="status">
 +          <ShieldAlert size={15} />
@@ -6214,121 +6398,215 @@ index 0000000000000000000000000000000000000000..c7fc69846bce322bbd634870b6831abd
 +        </div>
 +      )}
 +
-+      <div className="codex-quality-guard-status-bar">
-+        <div className="codex-quality-guard-pills">
-+          <span className="codex-api-service-pill success">
-+            {t("codex.qualityGuard.status.healthy")}{" "}
-+            {summary.healthy}
-+          </span>
-+          <span className="codex-api-service-pill codex-quality-guard-pill-warning">
-+            {t("codex.qualityGuard.status.suspected")}{" "}
-+            {summary.suspected}
-+          </span>
-+          <span className="codex-api-service-pill codex-quality-guard-pill-info">
-+            {t("codex.qualityGuard.status.observing")}{" "}
-+            {summary.observing}
-+          </span>
-+          <span className="codex-api-service-pill error">
-+            {t("codex.qualityGuard.status.quarantined")}{" "}
-+            {quarantinedCount}
-+          </span>
-+          <span className="codex-api-service-pill muted">
-+            {t("codex.qualityGuard.undetermined")} {summary.inconclusive}
-+          </span>
-+          {roundBusy && (
-+            <span className="codex-quality-guard-running" role="status">
-+              <RefreshCw size={12} className="loading-spinner" />
-+              <span>
-+                {running.length > 0 && t("codex.qualityGuard.probingAccount", {
-+                  account: running.map(resolveAccountLabel).join(", "),
-+                })}
-+                {queuedCount > 0 && t("codex.qualityGuard.queuedCount", { count: queuedCount })}
-+              </span>
-+            </span>
-+          )}
-+        </div>
++      {invalidSettings && (
++        <div role="alert" className="codex-api-service-message error">{t("codex.qualityGuard.invalidSettings")}</div>
++      )}
 +
-+        <div className="codex-api-service-head-actions">
-+          <button
-+            type="button"
-+            className="btn btn-secondary btn-sm"
-+            onClick={() => void onProbePool(false)}
-+            disabled={!canProbe || eligibleMemberCount === 0}
-+          >
-+            <Play size={13} />
-+            {t("codex.qualityGuard.probeAllAction")}
-+          </button>
-+          <button
-+            type="button"
-+            className="btn btn-secondary btn-sm"
-+            onClick={() => void onProbePool(true)}
-+            disabled={!canProbe || quarantinedCount === 0}
-+          >
-+            <RefreshCw size={13} />
-+            {t("codex.qualityGuard.probeQuarantinedAction")}
-+          </button>
-+        </div>
-+      </div>
-+
-+      <div className="codex-quality-guard-history-section">
-+        <button
-+          type="button"
-+          className="codex-quality-guard-history-toggle"
-+          aria-expanded={historyExpanded}
-+          onClick={() => setHistoryExpanded((current) => !current)}
-+        >
-+          <span>
-+            {t("codex.qualityGuard.recentHistoryTitle", {
-+              count: recentHistory.length,
++      <div id={bodyId} className="codex-quality-guard-body" hidden={!expanded}>
++        <div className="codex-quality-guard-overview">
++          <p className="codex-api-service-panel-desc">
++            {t("codex.qualityGuard.desc", {
++              hours: config.patrolIntervalMinutes / 60,
++              idle: config.idleTimeoutMinutes,
 +            })}
-+          </span>
-+          {historyExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-+        </button>
++          </p>
++          <button type="button" className="btn btn-secondary btn-sm" aria-expanded={settingsOpen}
++            disabled={controlsDisabled}
++            onClick={() => setSettingsView((view) => view === "open" ? "folded" : "open")}>
++            {t("codex.qualityGuard.settings")}
++            {settingsOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
++          </button>
++        </div>
 +
-+        {historyExpanded && (
-+          <div className="codex-quality-guard-history-list">
-+            {recentHistory.length === 0 ? (
-+              <div className="codex-quality-guard-history-empty">
-+                {t("codex.qualityGuard.recentHistoryEmpty")}
++        <div className="codex-quality-guard-schedule">
++          <span>{config.mode === "auto_quarantine"
++            ? t("codex.qualityGuard.modes.auto_quarantine") : t("codex.qualityGuard.modes.monitor_only")}</span>
++          <span>{t("codex.qualityGuard.lastProbe", { time: formatDateTime(recentHistory[0]?.createdAt) })}</span>
++          <span>{t("codex.qualityGuard.nextPatrol", { time: nextPatrol ? formatDateTime(nextPatrol) : "—" })}</span>
++          <span>{t("codex.qualityGuard.perRound", { count: eligibleMemberCount })}</span>
++        </div>
++
++        {settingsView !== "closed" && (
++          <form className="codex-quality-guard-settings" hidden={!settingsOpen} onSubmit={(event) => {
++            event.preventDefault();
++            void saveSettings(event.currentTarget);
++          }}>
++            <fieldset disabled={controlsDisabled || roundBusy}>
++              <div className="codex-quality-guard-controls">
++                <label className="codex-quality-guard-field">
++                  <span>{t("codex.qualityGuard.modeLabel")}</span>
++                  <select name="mode" defaultValue={config.mode}>
++                    <option value="monitor_only">{t("codex.qualityGuard.modes.monitor_only")}</option>
++                    <option value="auto_quarantine">{t("codex.qualityGuard.modes.auto_quarantine")}</option>
++                  </select>
++                </label>
++                <GuardDurationField name="hours" label={t("codex.qualityGuard.patrolIntervalLabel")}
++                  initial={config.patrolIntervalMinutes / 60} />
++                <GuardDurationField name="idleTimeoutMinutes" label={t("codex.qualityGuard.idleMinutes")}
++                  initial={config.idleTimeoutMinutes} />
++                <label className="codex-quality-guard-field">
++                  <span>{t("codex.qualityGuard.probeModelLabel")}</span>
++                  <input name="probeModel" defaultValue={config.probeModel} list={modelListId} required
++                    placeholder={t("codex.qualityGuard.customModelPlaceholder")} autoComplete="off" />
++                  <datalist id={modelListId}>
++                    {buildQualityGuardProbeModelOptions(modelIds, config.probeModel).map((model) => (
++                      <option value={model} key={model} />
++                    ))}
++                  </datalist>
++                </label>
++                <label className="codex-quality-guard-field">
++                  <span>{t("codex.qualityGuard.reasoningEffortLabel")}</span>
++                  <select name="reasoningEffort" defaultValue={config.reasoningEffort}>
++                    {QUALITY_GUARD_REASONING_EFFORTS.map((effort) => (
++                      <option value={effort} key={effort}>{t(reasoningEffortKey(effort))}</option>
++                    ))}
++                  </select>
++                </label>
++                <label className="codex-quality-guard-field">
++                  <span>{t("codex.qualityGuard.concurrency")}</span>
++                  <select name="probeConcurrency" defaultValue={config.probeConcurrency}>
++                    <option value="1">1</option>
++                    <option value="2">2</option>
++                  </select>
++                </label>
 +              </div>
-+            ) : (
-+              recentHistory.map((record) => {
-+                const tuple = formatCandyTuple(record.parsedAnswer);
-+                const triggerKey = triggerReasonKey(record.triggerReason);
-+                return (
-+                  <button
-+                    key={record.id}
-+                    type="button"
-+                    className="codex-quality-guard-history-row"
-+                    onClick={() => setSelectedEvidence(record)}
-+                  >
-+                    <span className="codex-quality-guard-history-account">
-+                      {resolveAccountLabel(record.accountId)}
-+                    </span>
-+                    <span className="codex-quality-guard-history-meta">
-+                      {triggerKey ? t(triggerKey) : record.triggerReason}
-+                    </span>
-+                    <span className="codex-quality-guard-history-meta">
-+                      {record.model} · {record.reasoningEffort}
-+                    </span>
-+                    <span className="codex-quality-guard-history-meta">
-+                      {tuple || "--"}
-+                    </span>
-+                    <span className={verdictPillClass(record.verdict)}>
-+                      {t(verdictKey(record.verdict))}
-+                    </span>
-+                    <span className="codex-quality-guard-history-meta">
-+                      {formatLatencyMs(record.latencyMs)} ·{" "}
-+                      {formatDateTime(
-+                        normalizeQualityGuardTimestampMs(record.createdAt),
-+                      )}
-+                    </span>
-+                  </button>
-+                );
-+              })
++              <details className="codex-quality-guard-advanced"
++                onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
++                <summary>{t("codex.qualityGuard.advanced")}</summary>
++                <div className="codex-quality-guard-controls">
++                  <GuardDurationField name="suspectedRetestMinutes" label={t("codex.qualityGuard.confirmMinutes")}
++                    initial={config.suspectedRetestMinutes} />
++                  {config.recoveryIntervalsMinutes.map((n, index) => (
++                    <GuardDurationField key={index} name="recoveryMinutes" initial={n}
++                      label={t("codex.qualityGuard.recoveryStep", { step: index + 1 })} />
++                  ))}
++                </div>
++              </details>
++              <div className="codex-api-service-head-actions">
++                <button type="button" className="btn btn-secondary btn-sm"
++                  onClick={closeSettings}>{t("common.cancel")}</button>
++                <button type="submit" className="btn btn-primary btn-sm">{t("common.save")}</button>
++              </div>
++            </fieldset>
++          </form>
++        )}
++
++        <div className="codex-quality-guard-status-bar">
++          <div className="codex-quality-guard-pills">
++            <span className="codex-api-service-pill success">
++              {t("codex.qualityGuard.status.healthy")}{" "}
++              {summary.healthy}
++            </span>
++            <span className="codex-api-service-pill codex-quality-guard-pill-warning">
++              {t("codex.qualityGuard.status.suspected")}{" "}
++              {summary.suspected}
++            </span>
++            <span className="codex-api-service-pill codex-quality-guard-pill-info">
++              {t("codex.qualityGuard.status.observing")}{" "}
++              {summary.observing}
++            </span>
++            <span className="codex-api-service-pill error">
++              {t("codex.qualityGuard.status.quarantined")}{" "}
++              {quarantinedCount}
++            </span>
++            <span className="codex-api-service-pill muted">
++              {t("codex.qualityGuard.undetermined")} {summary.inconclusive}
++            </span>
++            {roundBusy && (
++              <span className="codex-quality-guard-running" role="status">
++                <RefreshCw size={12} className="loading-spinner" />
++                <span>
++                  {running.length > 0 && t("codex.qualityGuard.probingAccount", {
++                    account: running.map(resolveAccountLabel).join(", "),
++                  })}
++                  {queuedCount > 0 && t("codex.qualityGuard.queuedCount", { count: queuedCount })}
++                </span>
++              </span>
 +            )}
 +          </div>
-+        )}
++
++          <div className="codex-api-service-head-actions">
++            <button
++              type="button"
++              className="btn btn-secondary btn-sm"
++              onClick={() => void onProbePool(false)}
++              disabled={!canProbe || eligibleMemberCount === 0}
++            >
++              <Play size={13} />
++              {t("codex.qualityGuard.probeAllAction")}
++            </button>
++            <button
++              type="button"
++              className="btn btn-secondary btn-sm"
++              onClick={() => void onProbePool(true)}
++              disabled={!canProbe || quarantinedCount === 0}
++            >
++              <RefreshCw size={13} />
++              {t("codex.qualityGuard.probeQuarantinedAction")}
++            </button>
++          </div>
++        </div>
++
++        <div className="codex-quality-guard-history-section">
++          <button
++            type="button"
++            className="codex-quality-guard-history-toggle"
++            aria-expanded={historyExpanded}
++            onClick={() => setHistoryExpanded((current) => !current)}
++          >
++            <span>
++              {t("codex.qualityGuard.recentHistoryTitle", {
++                count: recentHistory.length,
++              })}
++            </span>
++            {historyExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
++          </button>
++
++          {historyExpanded && (
++            <div className="codex-quality-guard-history-list">
++              {recentHistory.length === 0 ? (
++                <div className="codex-quality-guard-history-empty">
++                  {t("codex.qualityGuard.recentHistoryEmpty")}
++                </div>
++              ) : (
++                recentHistory.map((record) => {
++                  const tuple = formatCandyTuple(record.parsedAnswer);
++                  const triggerKey = triggerReasonKey(record.triggerReason);
++                  return (
++                    <button
++                      key={record.id}
++                      type="button"
++                      className="codex-quality-guard-history-row"
++                      onClick={() => setSelectedEvidence(record)}
++                    >
++                      <span className="codex-quality-guard-history-account">
++                        {resolveAccountLabel(record.accountId)}
++                      </span>
++                      <span className="codex-quality-guard-history-meta">
++                        {triggerKey ? t(triggerKey) : record.triggerReason}
++                      </span>
++                      <span className="codex-quality-guard-history-meta">
++                        {record.model} · {record.reasoningEffort}
++                      </span>
++                      <span className="codex-quality-guard-history-meta">
++                        {tuple || "--"}
++                      </span>
++                      <span className={verdictPillClass(record.verdict)}>
++                        {t(verdictKey(record.verdict))}
++                      </span>
++                      <span className="codex-quality-guard-history-meta">
++                        {formatLatencyMs(record.latencyMs)} ·{" "}
++                        {formatDateTime(
++                          normalizeQualityGuardTimestampMs(record.createdAt),
++                        )}
++                      </span>
++                    </button>
++                  );
++                })
++              )}
++            </div>
++          )}
++        </div>
 +      </div>
 +
 +      {disableConfirmOpen &&
