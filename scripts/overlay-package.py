@@ -90,10 +90,13 @@ def verify(folder, version, commit, tree, patch, repository, expected, local_rel
             names.add(path.casefold())
             dest = path[len(prefix):]
             rel = dest.casefold()
+            # Upstream 1.6.5 uses this exact empty file for portable-mode detection.
+            if dest == 'cockpit-portable' and entry.file_size == 0 and not entry.is_dir():
+                continue
             if (not (rel.startswith(RESOURCE_DIRS + ('resources/',)) or rel.endswith('.dll')
                      or rel in HOSTS | {CLI, 'readme.txt'}) or
                     rel.endswith(('.key', '.pfx', '.pem', '.sqlite', '.sqlite3', '.env', '.rs', '.patch'))):
-                raise ValueError('Unexpected portable ZIP content')
+                raise ValueError(f'Unexpected portable ZIP content: {dest!r}')
             if rel.startswith(RESOURCE_DIRS):
                 if entry.file_size > 16 * 1024**2:
                     raise ValueError('Resource too large')

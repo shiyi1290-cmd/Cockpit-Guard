@@ -74,6 +74,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: node scripts/overlay.cjs stage
       - run: node scripts/overlay-contracts.cjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check upstream portable ZIP layout with fixture binaries
+        run: python3 scripts/overlay-package-test.py
+        env:
+          CANDIDATE_APP: app
       - name: Install Tauri build dependencies
         run: |
           sudo apt-get update

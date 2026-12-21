@@ -2,6 +2,8 @@ from pathlib import Path
 import importlib.util
 import hashlib
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 import struct
@@ -74,6 +76,34 @@ class PortableTests(unittest.TestCase):
             z.writestr('Cockpit.Tools_1.6.3_x64-portable/fake.dll', b'MZ')
         with self.assertRaises(ValueError):
             self.verify(folder)
+
+    def test_empty_portable_marker_only(self):
+        folder = self.fixture()
+        with ZipFile(next(folder.glob('*.zip')), 'a') as z:
+            z.writestr('Cockpit.Tools_1.6.3_x64-portable/cockpit-portable', b'')
+        self.verify(folder)
+        with self.assertRaises(ValueError):
+            self.verify(self.fixture('cockpit-portable'))
+
+    @unittest.skipUnless(os.environ.get('CANDIDATE_APP'), 'requires isolated upstream checkout')
+    def test_candidate_zip_layout_before_native_compilation(self):
+        root = Path(os.environ['CANDIDATE_APP']).resolve()
+        version = json.loads((root/'package.json').read_text(encoding='utf8'))['version']
+        with tempfile.TemporaryDirectory(prefix='guard-layout-') as tmp:
+            release, output = Path(tmp)/'release', Path(tmp)/'out'
+            release.mkdir()
+            for name in ['cockpit-tools.exe', 'cockpit-cli.exe', 'WebView2Loader.dll']:
+                (release/name).write_bytes(fake_pe())
+            subprocess.run(['node', 'scripts/release/build_windows_portable.cjs',
+                            '--release-dir', release, '--output-dir', output, '--version', version],
+                           cwd=root, check=True, timeout=30)
+            archive = output / f'Cockpit-Tools-Guard_{version}_x64-portable.zip'
+            (output/f'Cockpit.Tools_{version}_x64-portable.zip').rename(archive)
+            _, expected = pkg.resources(root)
+            pkg.add_resources(root, archive, version, expected)
+            digest = pkg.verify(output, version, '1'*40, '2'*40, '3'*64, 'owner/fixture', expected, release)
+            self.assertEqual(digest, pkg.verify(output, version, '1'*40, '2'*40, '3'*64,
+                                               'owner/fixture', expected))
 
     def test_unsafe_payload_or_missing_cli_rejected(self):
         for name in ['../escape', 'resources/account.sqlite', 'resources/private.key', 'setup.exe', 'resources/src.rs']:
