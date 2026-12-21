@@ -83,10 +83,10 @@ index bcaff6c3c073c8a891dddab8abd6d1071479b052..bdded444935fdcae7cdb14a022e44a66
  pub mod codex_session_usage;
  mod codex_instance_app_exit;
 diff --git a/src-tauri/src/lib.rs b/src-tauri/src/lib.rs
-index b16f2110afa16d4c5759caf701844fc0d0f471d8..325d8e8eda4ca1b30c09f3d1c3b6b664a752a4f1 100644
+index 3b5951e235f1a87907fb5d0c143ab5c06eeb12af..1e605912888b6abf2f3fb0cef175dd6a35b76dbc 100644
 --- a/src-tauri/src/lib.rs
 +++ b/src-tauri/src/lib.rs
-@@ -555,6 +555,7 @@ pub fn run() {
+@@ -574,6 +574,7 @@ pub fn run() {
              });
  
              tauri::async_runtime::spawn(modules::codex_model_catalog::initialize());
@@ -94,7 +94,7 @@ index b16f2110afa16d4c5759caf701844fc0d0f471d8..325d8e8eda4ca1b30c09f3d1c3b6b664
              tauri::async_runtime::spawn(async {
                  modules::codex_local_access::restore_local_access_gateway().await;
              });
-@@ -873,6 +874,12 @@ pub fn run() {
+@@ -892,6 +893,12 @@ pub fn run() {
              _ => {}
          })
          .invoke_handler(tauri::generate_handler![
@@ -107,7 +107,7 @@ index b16f2110afa16d4c5759caf701844fc0d0f471d8..325d8e8eda4ca1b30c09f3d1c3b6b664
              commands::codex_pelican::codex_pelican_start,
              commands::codex_pelican::codex_pelican_retry,
              commands::codex_pelican::codex_pelican_active,
-@@ -2186,6 +2193,7 @@ pub fn run() {
+@@ -2211,6 +2218,7 @@ pub fn run() {
                  }
              }
              RunEvent::Exit => {
@@ -437,10 +437,10 @@ index 0556de6f79066d73ccc9852c4303c5ab6ea80846..2755cda9cbe3c3778ccce26d7f86bcda
  
  fn should_refresh(expires_at: i64, earliest: Option<i64>, force: bool, now: i64) -> bool {
 diff --git a/src-tauri/src/modules/codex_local_access.rs b/src-tauri/src/modules/codex_local_access.rs
-index 5453a3082fd1ddd44fd6cefdcd5a6c8d7284a23c..d7870886587de5a8ea71bb450efd43b0bc717ed2 100644
+index fb29b93e99eb86c2eecd25a4f7fd65953e20fb2f..12e134060b80ac0fd742494a003552c7ca4da04f 100644
 --- a/src-tauri/src/modules/codex_local_access.rs
 +++ b/src-tauri/src/modules/codex_local_access.rs
-@@ -71,6 +71,7 @@ include!("codex_local_access_claude_code.rs");
+@@ -74,6 +74,7 @@ include!("codex_local_access_claude_code.rs");
  include!("codex_local_access_capability_settings.rs");
  include!("codex_local_access_member_switch.rs");
  include!("codex_local_access_service_members.rs");
@@ -547,7 +547,7 @@ index 0e4357bcbbfa2de427aa7334d5f6add22ef37b26..313b8ba7e3928c863347d934230ce7f0
              runtime.native_handle = None;
          }
 diff --git a/src-tauri/src/modules/codex_local_access_commands.rs b/src-tauri/src/modules/codex_local_access_commands.rs
-index 4d74d3ba1892e5ffe2fa256121ca9db23418b60a..f0932adb8d8abb4ca9d61211b71e31ad8af4ab37 100644
+index 07ff82fcd9d7fbb5020b4edf76344601b7c2f9e9..594fbc80a37d8b82b6ca26533c09b02c38733391 100644
 --- a/src-tauri/src/modules/codex_local_access_commands.rs
 +++ b/src-tauri/src/modules/codex_local_access_commands.rs
 @@ -27,6 +27,7 @@ fn new_local_access_collection() -> Result<CodexLocalAccessCollection, String> {
@@ -615,10 +615,10 @@ index 38aa368e47f8554023f4598ab0e997580c042df3..857758fbb22930f1c3d05f64ced1c87f
          if let Some(projection) = projection_id {
              next.official_account_source_ids
 diff --git a/src-tauri/src/modules/codex_local_access_native.rs b/src-tauri/src/modules/codex_local_access_native.rs
-index a4978d027f3542c5ac8b9efd5a06d351145ae69d..6bb7a6325955192bdc8e404fbd8d82b9a7b02987 100644
+index 096c97013708759601d360205bf329b6fa58b17a..5aa59c151336cc0d8b796faac9c8f2996aa9d03a 100644
 --- a/src-tauri/src/modules/codex_local_access_native.rs
 +++ b/src-tauri/src/modules/codex_local_access_native.rs
-@@ -434,6 +434,29 @@ fn native_error(status: u16, code: &'static str, message: &str) -> native_contra
+@@ -435,6 +435,29 @@ fn native_error(status: u16, code: &'static str, message: &str) -> native_contra
      native_contract::ServiceError::new(status, code, message)
  }
  
@@ -648,7 +648,7 @@ index a4978d027f3542c5ac8b9efd5a06d351145ae69d..6bb7a6325955192bdc8e404fbd8d82b9
  async fn native_collection() -> Result<CodexLocalAccessCollection, native_contract::ServiceError> {
      gateway_runtime()
          .lock()
-@@ -1010,6 +1033,13 @@ impl native_contract::Host for NativeHostBridge {
+@@ -1011,6 +1034,13 @@ impl native_contract::Host for NativeHostBridge {
          })
      }
  
@@ -663,10 +663,10 @@ index a4978d027f3542c5ac8b9efd5a06d351145ae69d..6bb7a6325955192bdc8e404fbd8d82b9
          Box::pin(async move {
              usage_log_admission()?;
 diff --git a/src-tauri/src/modules/codex_local_access_native_images.rs b/src-tauri/src/modules/codex_local_access_native_images.rs
-index 45b3cc874b23c8a2c5e71c18fe7426185c01a9d0..538ba60bddabd18b5fbbddb02fd3131e082071b8 100644
+index ad07a3cdba4ff6807b40df095334c6d5fef18b91..2cd49e0f29bb499e61230a42bb09d99d3f6df466 100644
 --- a/src-tauri/src/modules/codex_local_access_native_images.rs
 +++ b/src-tauri/src/modules/codex_local_access_native_images.rs
-@@ -224,6 +224,7 @@ async fn native_image_route_once(
+@@ -248,6 +248,7 @@ async fn native_image_route_once(
          Some(id) if error.oauth_preparation_failed() => error.with_local_rejected_account(id),
          _ => error,
      })?;
@@ -688,10 +688,10 @@ index 8c5e7b90f7087a7c3038e24dd03e305021e10e92..cc42f61226444d95b2256d248ea16f90
          "identities":collection.service_account_identity_fingerprints,"excluded":collection.excluded_models,
          "aliases":collection.model_aliases,"rules":collection.account_model_rules});
 diff --git a/src-tauri/src/modules/codex_local_access_native_routes.rs b/src-tauri/src/modules/codex_local_access_native_routes.rs
-index 66a8e88ce6c946b8b76f096c4d79dbb74ebdacda..c386d5b93333917f76ba664da2dc44d656c9d070 100644
+index a68d3bcb5ebce443ade6467b0f091849be1dba77..c388216367288fbc769721dc2d0d8ea76b81294d 100644
 --- a/src-tauri/src/modules/codex_local_access_native_routes.rs
 +++ b/src-tauri/src/modules/codex_local_access_native_routes.rs
-@@ -1504,6 +1504,9 @@ async fn native_select_route_once(
+@@ -1538,6 +1538,9 @@ async fn native_select_route_once<'a>(
      let preferred = request.preferred_account_id.clone().or_else(|| {
          binding_keys.iter().chain(parent_key.iter()).find_map(|key| {
              let entry = bindings.entries.get(key.as_str())?;
@@ -701,14 +701,14 @@ index 66a8e88ce6c946b8b76f096c4d79dbb74ebdacda..c386d5b93333917f76ba664da2dc44d6
              from_parent = Some(key) == parent_key.as_ref();
              Some(entry.account.clone())
          })
-@@ -1789,6 +1792,7 @@ async fn native_select_route_once(
+@@ -1823,6 +1826,7 @@ async fn native_select_route_once<'a>(
      } else if route.chatgpt_plan {
          route.authorization_scope_fingerprint = Some(scope_fingerprint);
      }
 +    recheck_service_member(host, caller, &route.account_id).await?;
-     // Explicit choices are local to this chat and do not advance automatic rotation.
-     if !native_api::execution::has_thread_choice() {
-         native_commit_routing_cursor(host, &routing_namespace, &route.account_id);
+     let source = if request.preferred_account_id.is_some() || request.target_account_id.is_some() {
+         CodexAffinitySource::Pinned
+     } else if !use_affinity || preferred.as_deref() != Some(route.account_id.as_str()) {
 diff --git a/src-tauri/src/modules/codex_local_access_official_background.rs b/src-tauri/src/modules/codex_local_access_official_background.rs
 index 88471f81b85f3d1ae65d5915666f5898e3df5b31..fdcae7729c1042de34a02ed1703ce3a16540e5a5 100644
 --- a/src-tauri/src/modules/codex_local_access_official_background.rs
@@ -1564,7 +1564,7 @@ index 67a670ed5fdc47f8ed594a174ceb1048ac5e76ea..c8cf162af70f626a85394a27eb877b15
          "serviceTierControlEnabled": api_service,
          "gatewayErrorMessages": {
 diff --git a/src-tauri/src/modules/codex_local_access_workbuddy_delegate.rs b/src-tauri/src/modules/codex_local_access_workbuddy_delegate.rs
-index 0786254d48eba46f341955838d5fc7f40d9c9179..3c1f6cab1c04d39c9c1d8c8901899a9a5145ff28 100644
+index 6a6c375f261a6b6f0263271f8ceddf1410a03c30..2c3dc1de65fcfd8ea7c2183d137b4b9afdbdb9d2 100644
 --- a/src-tauri/src/modules/codex_local_access_workbuddy_delegate.rs
 +++ b/src-tauri/src/modules/codex_local_access_workbuddy_delegate.rs
 @@ -334,7 +334,7 @@ async fn native_workbuddy_delegate_selection(
@@ -1577,10 +1577,10 @@ index 0786254d48eba46f341955838d5fc7f40d9c9179..3c1f6cab1c04d39c9c1d8c8901899a9a
      }
      let mut selection=select_workbuddy_acp_source(&format!("{WORKBUDDY_ACP_SOURCE_PREFIX}{reference}"),model_id,effort,false).await?;
 diff --git a/src-tauri/src/modules/codex_native_api/contract.rs b/src-tauri/src/modules/codex_native_api/contract.rs
-index ab80cc0e8c678a89a41db247a26bd06fa9eb8c3f..7c5123fd8f65d7f65b157c29ca97e0310bd5b11a 100644
+index 570c7170c54c7a2d092adc16eaf09d5c4f395753..2563a8418f96d90e5445eb832ff65345d95d511e 100644
 --- a/src-tauri/src/modules/codex_native_api/contract.rs
 +++ b/src-tauri/src/modules/codex_native_api/contract.rs
-@@ -616,6 +616,10 @@ pub trait Host: Send + Sync + 'static {
+@@ -619,6 +619,10 @@ pub trait Host: Send + Sync + 'static {
      fn authorize_management<'a>(&'a self, bearer: &'a str) -> BoxFuture<'a, Result<Caller, ServiceError>> {
          self.authorize(bearer)
      }
@@ -1633,10 +1633,10 @@ index 2306260bb1bd5e708eb4ea031d7ea161f5bda649..08038ed2a0fe8450c9d996fc4ad06c15
          if selected.route.chatgpt != self.selected.route.chatgpt
              || selected.main_model.is_some() != self.selected.main_model.is_some()
 diff --git a/src-tauri/src/modules/codex_native_api/lifecycle.rs b/src-tauri/src/modules/codex_native_api/lifecycle.rs
-index a67147ee1db045f4250f2bf501194c64c5b1c659..69baede0a7b4a50ae6b637343281a35d52dcc1bb 100644
+index e686e00bece95f7b3481c846fcf2a6b8d2ccc74b..56401321625269081674973c70529d3fb9cf4701 100644
 --- a/src-tauri/src/modules/codex_native_api/lifecycle.rs
 +++ b/src-tauri/src/modules/codex_native_api/lifecycle.rs
-@@ -110,6 +110,7 @@ pub(super) struct RequestTracker {
+@@ -111,6 +111,7 @@ pub(super) struct RequestTracker {
      capacity: Option<Arc<tokio::sync::Semaphore>>,
      route_permit: Option<Arc<dyn Send + Sync>>,
      caller_permit: Option<Arc<dyn Send + Sync>>,
@@ -1644,7 +1644,7 @@ index a67147ee1db045f4250f2bf501194c64c5b1c659..69baede0a7b4a50ae6b637343281a35d
      rebuild_abort: Option<Arc<AtomicBool>>,
      quota_account: Option<String>,
      quota_started: Instant,
-@@ -247,6 +248,7 @@ impl RequestTracker {
+@@ -249,6 +250,7 @@ impl RequestTracker {
              capacity,
              route_permit: None,
              caller_permit: None,
@@ -1652,7 +1652,7 @@ index a67147ee1db045f4250f2bf501194c64c5b1c659..69baede0a7b4a50ae6b637343281a35d
              rebuild_abort: None,
              quota_account: None,
              quota_started: Instant::now(),
-@@ -515,6 +517,11 @@ impl RequestTracker {
+@@ -517,6 +519,11 @@ impl RequestTracker {
          self.dispatch_open = true;
          self.capture_request_fault(false);
          if let Some(report) = &mut self.report {
@@ -1664,7 +1664,7 @@ index a67147ee1db045f4250f2bf501194c64c5b1c659..69baede0a7b4a50ae6b637343281a35d
              report.credential_scope = false;
              report.error_message = None;
              report.official_authorization_error = None;
-@@ -1462,6 +1469,7 @@ impl RequestTracker {
+@@ -1464,6 +1471,7 @@ impl RequestTracker {
          } else {
              self.persist(None, diagnostics, downstream).await;
          }
@@ -1672,7 +1672,7 @@ index a67147ee1db045f4250f2bf501194c64c5b1c659..69baede0a7b4a50ae6b637343281a35d
          self.caller_permit = None;
      }
  
-@@ -1727,3 +1735,64 @@ pub(super) fn stopping_error() -> ServiceError {
+@@ -1729,3 +1737,64 @@ pub(super) fn stopping_error() -> ServiceError {
          "The API service is stopping; retry after switching completes",
      )
  }
@@ -1738,10 +1738,10 @@ index a67147ee1db045f4250f2bf501194c64c5b1c659..69baede0a7b4a50ae6b637343281a35d
 +    }
 +}
 diff --git a/src-tauri/src/modules/codex_native_api/mapping.rs b/src-tauri/src/modules/codex_native_api/mapping.rs
-index 49911ba391c07674f4061137e735cfd7f3768b1a..ddda9a8e94d6e54ac815103c1a2b206f3d10f497 100644
+index 7b707f06043a01c82ee93a0f7090512b30ffd4ce..d8436c86ce2ab55936d5c4f1f34a61de32211f32 100644
 --- a/src-tauri/src/modules/codex_native_api/mapping.rs
 +++ b/src-tauri/src/modules/codex_native_api/mapping.rs
-@@ -992,6 +992,32 @@ async fn route(
+@@ -993,6 +993,32 @@ async fn route(
      result
  }
  
@@ -1774,7 +1774,7 @@ index 49911ba391c07674f4061137e735cfd7f3768b1a..ddda9a8e94d6e54ac815103c1a2b206f
  /// Exclude only a locally rejected, unsent candidate. Scope and authorization
  /// are re-evaluated by the host for every selection, and each identity is tried
  /// at most once within the same opening deadline.
-@@ -1012,7 +1038,10 @@ async fn route_skipping_local_rejections(
+@@ -1013,7 +1039,10 @@ async fn route_skipping_local_rejections(
                      && (matches!(
                          error.code,
                          "quota_reserved" | "official_fallback_authorization_changed"
@@ -1786,7 +1786,7 @@ index 49911ba391c07674f4061137e735cfd7f3768b1a..ddda9a8e94d6e54ac815103c1a2b206f
              {
                  let Some(account_id) = error.local_rejected_account_id.as_ref() else {
                      return Err(error);
-@@ -1832,7 +1861,7 @@ async fn retry_other_account_inner(
+@@ -1833,7 +1862,7 @@ async fn retry_other_account_inner(
          let selected = loop {
              let selected = super::execution::within(
                  state,
@@ -1795,7 +1795,7 @@ index 49911ba391c07674f4061137e735cfd7f3768b1a..ddda9a8e94d6e54ac815103c1a2b206f
              ).await?;
              if image_request.excluded_account_ids.contains(&selected.route.account_id) {
                  return Err(ServiceError::new(
-@@ -1929,9 +1958,7 @@ async fn retry_cooldown_round_inner(
+@@ -1930,9 +1959,7 @@ async fn retry_cooldown_round_inner(
          image_request.preferred_account_id = pinned.clone();
          let selected = super::execution::within(
              state,
@@ -4412,10 +4412,10 @@ index 0000000000000000000000000000000000000000..32461ffdbf7757b0f2a3ff1e86bd4690
 +    }
 +}
 diff --git a/src-tauri/src/modules/mod.rs b/src-tauri/src/modules/mod.rs
-index fc855e39b65dea4cf094c732c006d52c2aa6995e..d5498f26924f411681c491b6dba2a7e3a8e01c04 100644
+index d14c507ed608b380cfb1d1ccaab096d2712b41aa..104befa14f3b4edb54a54733c884d335d913b3d4 100644
 --- a/src-tauri/src/modules/mod.rs
 +++ b/src-tauri/src/modules/mod.rs
-@@ -113,6 +113,7 @@ pub(crate) mod codex_guardian_budget_repair;
+@@ -117,6 +117,7 @@ pub(crate) mod codex_guardian_budget_repair;
  pub mod codex_instance;
  pub mod codex_profile_copy;
  pub mod codex_local_access;
@@ -4424,10 +4424,10 @@ index fc855e39b65dea4cf094c732c006d52c2aa6995e..d5498f26924f411681c491b6dba2a7e3
  pub(crate) mod codex_request_summary;
  pub mod codex_native_api;
 diff --git a/src/App.tsx b/src/App.tsx
-index af2947a95cf12ef5a673dc4d91e2c3cc36efa3d4..bd1b512ad4baf4e22db8da268d6bfd49a3e75aad 100644
+index 0e514bea1b3313c1e000b12c5881781c5b0a5a3f..7ce33cdb48be3dd768a4da3c4c82f14868727c2e 100644
 --- a/src/App.tsx
 +++ b/src/App.tsx
-@@ -83,6 +83,7 @@ import type {
+@@ -85,6 +85,7 @@ import type {
  } from './types/updater';
  import type { RemoteUpdatePromptMode } from './types/remoteConfig';
  import type { Update as UpdaterUpdate } from '@tauri-apps/plugin-updater';
@@ -4435,7 +4435,7 @@ index af2947a95cf12ef5a673dc4d91e2c3cc36efa3d4..bd1b512ad4baf4e22db8da268d6bfd49
  import {
    parseUpdaterReleaseNotes, resolveUpdaterDownloadUrl,
  } from './utils/updaterReleaseNotes';
-@@ -1414,7 +1415,16 @@ function MainApp() {
+@@ -1429,7 +1430,16 @@ function MainApp() {
      });
    }, [writeUpdateLog]);
  
@@ -4452,15 +4452,18 @@ index af2947a95cf12ef5a673dc4d91e2c3cc36efa3d4..bd1b512ad4baf4e22db8da268d6bfd49
 +    }
      const { releaseNotes, releaseNotesZh } = parseUpdaterReleaseNotes(update.body);
      const currentVersion = update.currentVersion || (await getVersion());
-     return {
-@@ -1550,8 +1560,12 @@ function MainApp() {
-     return target ? check({ target }) : check();
-   }, [getUpdaterCheckTarget]);
+     const runtime = updateRuntimeInfoRef.current;
+@@ -1527,10 +1537,14 @@ function MainApp() {
+ 
+   const isLinuxManagedUpdate = updateRuntimeInfo?.platform === 'linux'
+     && updateRuntimeInfo.linux_managed_install_supported;
+-  const canInstallUpdateInApp = canInstallUpdateInAppForRuntime(updateRuntimeInfo, isLinux || isWindowsPlatform());
++  const canInstallUpdateInApp = !isWindowsPlatform() && canInstallUpdateInAppForRuntime(updateRuntimeInfo, isLinux);
  
 -  const closeUpdaterHandle = useCallback(async (handle: UpdaterUpdate | null | undefined) => {
 -    if (!handle) {
-+  const runPromptCheck = useCallback(async (): Promise<PromptUpdate | null> => {
-+    return isWindowsPlatform() ? checkOverlay(await getVersion()) : runUpdaterCheck();
++  const runPromptCheck = useCallback(async (runtime?: Parameters<typeof runUpdaterCheck>[0]): Promise<PromptUpdate | null> => {
++    return isWindowsPlatform() ? checkOverlay(await getVersion()) : runUpdaterCheck(runtime);
 +  }, [runUpdaterCheck]);
 +
 +  const closeUpdaterHandle = useCallback(async (handle: PromptUpdate | null | undefined) => {
@@ -4468,7 +4471,7 @@ index af2947a95cf12ef5a673dc4d91e2c3cc36efa3d4..bd1b512ad4baf4e22db8da268d6bfd49
        return;
      }
      await handle.close().catch(() => {});
-@@ -1573,7 +1587,7 @@ function MainApp() {
+@@ -1552,7 +1566,7 @@ function MainApp() {
  
      try {
        const update = await retryWithBackoff(
@@ -4477,7 +4480,7 @@ index af2947a95cf12ef5a673dc4d91e2c3cc36efa3d4..bd1b512ad4baf4e22db8da268d6bfd49
          {
            delaysMs: UPDATE_CHECK_RETRY_DELAYS_MS,
            shouldRetry: isRetryableUpdaterError,
-@@ -1660,7 +1674,7 @@ function MainApp() {
+@@ -1639,7 +1653,7 @@ function MainApp() {
      openUpdateNotification,
      openUpdateNotificationDetails,
      prepareUpdateNotificationInfo,
@@ -4486,19 +4489,24 @@ index af2947a95cf12ef5a673dc4d91e2c3cc36efa3d4..bd1b512ad4baf4e22db8da268d6bfd49
      t,
      writeUpdateLog,
    ]);
-@@ -2056,6 +2070,11 @@ function MainApp() {
+@@ -2054,6 +2068,16 @@ function MainApp() {
+     }
  
      const expectedVersion = updateAction.version;
-     try {
-+      if (isWindowsPlatform()) {
-+        const { openUrl } = await import('@tauri-apps/plugin-opener');
-+        await openUrl(overlayPage(expectedVersion));
-+        return;
++    if (isWindowsPlatform()) {
++      const page = overlayPage(expectedVersion);
++      try {
++        await openUrl(page);
++      } catch {
++        window.open(page, '_blank');
 +      }
-       if (isLinuxManagedUpdate) {
-         await runLinuxManagedUpdate(expectedVersion);
-       } else {
-@@ -2346,9 +2365,17 @@ function MainApp() {
++      closeUpdateNotification();
++      return;
++    }
+     const runtimeInfo = await loadUpdateRuntimeInfo();
+     const linuxManagedUpdate = runtimeInfo?.platform === 'linux'
+       && runtimeInfo.linux_managed_install_supported;
+@@ -2372,9 +2396,17 @@ function MainApp() {
          console.log(
            `[StartupPerf][UpdateCheck] get_update_settings completed in ${settingsInvokeElapsed.toFixed(2)}ms`,
          );
@@ -4517,23 +4525,23 @@ index af2947a95cf12ef5a673dc4d91e2c3cc36efa3d4..bd1b512ad4baf4e22db8da268d6bfd49
          const remoteConfigState = await fetchRemoteConfigState(false);
          const updatePromptMode = remoteConfigState.updatePromptMode;
          writeUpdateLog(
-@@ -2496,7 +2523,7 @@ function MainApp() {
+@@ -2533,7 +2565,7 @@ function MainApp() {
            try {
              const manualCheckStartedAt = performance.now();
              const update = await retryWithBackoff(
--              async () => runUpdaterCheck(),
-+              async () => runPromptCheck(),
+-              async () => runUpdaterCheck(runtimeInfo),
++              async () => runPromptCheck(runtimeInfo),
                {
                  delaysMs: UPDATE_CHECK_RETRY_DELAYS_MS,
                  shouldRetry: isRetryableUpdaterError,
-@@ -2626,6 +2653,7 @@ function MainApp() {
+@@ -2664,6 +2696,7 @@ function MainApp() {
      prepareUpdateNotificationInfo,
      runSharedUpdateDownload,
      runUpdaterCheck,
 +    runPromptCheck,
-     updateRuntimeInfo?.linux_install_kind,
      updateRuntimeInfoLoaded,
      writeUpdateLog,
+   ]);
 diff --git a/src/components/CodexAccountPoolHealthModal.tsx b/src/components/CodexAccountPoolHealthModal.tsx
 index 67282b2b0e79e19e7c54d735ddb47ec7c26405f6..e5499f50951071efbddc92cd2626e4eeee6c97bf 100644
 --- a/src/components/CodexAccountPoolHealthModal.tsx
@@ -6741,10 +6749,10 @@ index 4e2e1c861002ad591a25cf08d31ef82d52ad10bb..e297838886a83b7883253d05aefa29a1
      else if (statuses.includes('quotaLimited')) summary.quotaLimited += 1;
      else if (statuses.includes('sourceUnavailable')) summary.abnormal += 1;
 diff --git a/src/locales/ar.json b/src/locales/ar.json
-index ec72ff137c6fed29b4b22b48cb0095a3b40a4bc0..745b1b72672c2165708cd3933993df5e9847ae30 100644
+index 7cd0ae2cda3d646f953a2a895c49506b0f9cdaa4..53273bbb0f6108d0d647fb52e8be738210a1018b 100644
 --- a/src/locales/ar.json
 +++ b/src/locales/ar.json
-@@ -7424,6 +7424,117 @@
+@@ -7461,6 +7461,117 @@
        "legacyReasonQuota": "انخفاض الحصة",
        "legacyReasonManual": "إعادة يدوية",
        "legacyReasonCheck": "فحص في الخلفية"
@@ -6863,10 +6871,10 @@ index ec72ff137c6fed29b4b22b48cb0095a3b40a4bc0..745b1b72672c2165708cd3933993df5e
    },
    "githubCopilot": {
 diff --git a/src/locales/cs.json b/src/locales/cs.json
-index 5b56e2d243f9fb8e16c853a64421a9e24370cf0a..998495f20fbb58fb3aed46f5378113e0e4597f9b 100644
+index bb81ef26d9fb22a39251cec7caccd4ca735ae945..f5b3e65ef378d8b448c3dca023f3e06b5fd15be1 100644
 --- a/src/locales/cs.json
 +++ b/src/locales/cs.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "Nízká kvóta",
        "legacyReasonManual": "Ruční reset",
        "legacyReasonCheck": "Kontrola na pozadí"
@@ -6985,10 +6993,10 @@ index 5b56e2d243f9fb8e16c853a64421a9e24370cf0a..998495f20fbb58fb3aed46f5378113e0
    },
    "githubCopilot": {
 diff --git a/src/locales/de.json b/src/locales/de.json
-index 510e663d84b5578fdd406612774d287ab3ff4d9a..088878630599ff081363be5ca0ebfd7885ff1802 100644
+index 59e6ebb7ed65f48834704c6d0fb9c57810112a97..0fda8ab5d60460d61611c99387ec1b8695bb3092 100644
 --- a/src/locales/de.json
 +++ b/src/locales/de.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "Wenig Kontingent",
        "legacyReasonManual": "Manueller Reset",
        "legacyReasonCheck": "Hintergrundprüfung"
@@ -7107,10 +7115,10 @@ index 510e663d84b5578fdd406612774d287ab3ff4d9a..088878630599ff081363be5ca0ebfd78
    },
    "githubCopilot": {
 diff --git a/src/locales/en-US.json b/src/locales/en-US.json
-index eed085cac2c2dfe83dc03ab05d7265a8c1873e52..1eec06bb3d5bc70248c47bd38d91439de6651d04 100644
+index 0a3e285a019c2022f0763ada2f64b8ff10aa2ef1..a861591b282d4afe363e32213fa7781cbc9a166f 100644
 --- a/src/locales/en-US.json
 +++ b/src/locales/en-US.json
-@@ -7622,6 +7622,117 @@
+@@ -7666,6 +7666,117 @@
        "legacyReasonQuota": "Low quota",
        "legacyReasonManual": "Manual reset",
        "legacyReasonCheck": "Background check"
@@ -7229,10 +7237,10 @@ index eed085cac2c2dfe83dc03ab05d7265a8c1873e52..1eec06bb3d5bc70248c47bd38d91439d
    },
    "codebuddy": {
 diff --git a/src/locales/en.json b/src/locales/en.json
-index d8f95297aadf7f3688163ba0ab5f08c612e37808..0466f042705b1f20e9e82abc9fb8fc6820e96ff6 100644
+index 7a7f24c01758b87c305fac0a4ed28d70976ce3d0..ff4b76932307b4261143e902c05f93476fe3c184 100644
 --- a/src/locales/en.json
 +++ b/src/locales/en.json
-@@ -7622,6 +7622,117 @@
+@@ -7666,6 +7666,117 @@
        "legacyReasonQuota": "Low quota",
        "legacyReasonManual": "Manual reset",
        "legacyReasonCheck": "Background check"
@@ -7351,10 +7359,10 @@ index d8f95297aadf7f3688163ba0ab5f08c612e37808..0466f042705b1f20e9e82abc9fb8fc68
    },
    "codebuddy": {
 diff --git a/src/locales/es.json b/src/locales/es.json
-index d15d8642ae9b24925339740e707596a8da2a5b60..601eef1c9655aaf8cdaeee983db6293a8d36b101 100644
+index c6857e38ab9e045050f2a1de2fd57a0b76e17348..a3c81377b2ba089bf6b79f9ab688aa928357d9a2 100644
 --- a/src/locales/es.json
 +++ b/src/locales/es.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "Cuota baja",
        "legacyReasonManual": "Restablecimiento manual",
        "legacyReasonCheck": "Comprobación en segundo plano"
@@ -7473,10 +7481,10 @@ index d15d8642ae9b24925339740e707596a8da2a5b60..601eef1c9655aaf8cdaeee983db6293a
    },
    "githubCopilot": {
 diff --git a/src/locales/fr.json b/src/locales/fr.json
-index 61936d2aec3fd13236729133694c1840c8ebe187..cbb553c08b8335497eec630cd252106e9fb50aa7 100644
+index 762ddef9fd5bcef955c16cf7a317e39fd6878a13..9254c1e2cf5b2af2564999cf1276f348b466d121 100644
 --- a/src/locales/fr.json
 +++ b/src/locales/fr.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "Quota faible",
        "legacyReasonManual": "Réinitialisation manuelle",
        "legacyReasonCheck": "Vérification en arrière-plan"
@@ -7595,10 +7603,10 @@ index 61936d2aec3fd13236729133694c1840c8ebe187..cbb553c08b8335497eec630cd252106e
    },
    "githubCopilot": {
 diff --git a/src/locales/id.json b/src/locales/id.json
-index f52cd7e1efeb697db132997997477bf55f79c59a..e5e5c8ea4cf9a51093df6b388330a7e4b192db44 100644
+index 186f4a49310ed3a775d58f18179ce14367e1ff8a..3a7a1b5ce3dbcf9861ffb764ddff5a5a805cf0de 100644
 --- a/src/locales/id.json
 +++ b/src/locales/id.json
-@@ -7424,6 +7424,117 @@
+@@ -7461,6 +7461,117 @@
        "legacyReasonQuota": "Kuota rendah",
        "legacyReasonManual": "Reset manual",
        "legacyReasonCheck": "Pemeriksaan latar"
@@ -7717,10 +7725,10 @@ index f52cd7e1efeb697db132997997477bf55f79c59a..e5e5c8ea4cf9a51093df6b388330a7e4
    },
    "codebuddy": {
 diff --git a/src/locales/it.json b/src/locales/it.json
-index 8f4e3e66591088d882627ce522b82d6fa6919f04..ff14f43907053589f282321a73e6486025009775 100644
+index e21d53b1b42f131f03c7487d8747ecc597941407..5593c3e61a6a8b154f5a8695a9e8ad291b7373a1 100644
 --- a/src/locales/it.json
 +++ b/src/locales/it.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "Quota bassa",
        "legacyReasonManual": "Ripristino manuale",
        "legacyReasonCheck": "Controllo in background"
@@ -7839,10 +7847,10 @@ index 8f4e3e66591088d882627ce522b82d6fa6919f04..ff14f43907053589f282321a73e64860
    },
    "githubCopilot": {
 diff --git a/src/locales/ja.json b/src/locales/ja.json
-index d76a904664d78af6aeac769902704e36a47052b5..e79b28f3cbb66551c24bb417bfa372a9696521bd 100644
+index 5aedfbfc5371811c911d026b2ac43b3bdeb29422..231b8f6ee874e7eeb96acff7963f53c54f6642e1 100644
 --- a/src/locales/ja.json
 +++ b/src/locales/ja.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "残量低下",
        "legacyReasonManual": "手動リセット",
        "legacyReasonCheck": "バックグラウンド確認"
@@ -7961,10 +7969,10 @@ index d76a904664d78af6aeac769902704e36a47052b5..e79b28f3cbb66551c24bb417bfa372a9
    },
    "githubCopilot": {
 diff --git a/src/locales/ko.json b/src/locales/ko.json
-index 4e06e3ba1d5514c4ee899b23911c7f6c812400e0..3fc076836fe95e6a946c748a391a1fa52bf0ca1f 100644
+index 75600d6ddbd5375ef3e198072746c25478f5c894..856ae80194f23eb6a1ad5344301bfc5f40dcaaa7 100644
 --- a/src/locales/ko.json
 +++ b/src/locales/ko.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "잔여량 부족",
        "legacyReasonManual": "수동 초기화",
        "legacyReasonCheck": "백그라운드 확인"
@@ -8083,10 +8091,10 @@ index 4e06e3ba1d5514c4ee899b23911c7f6c812400e0..3fc076836fe95e6a946c748a391a1fa5
    },
    "githubCopilot": {
 diff --git a/src/locales/pl.json b/src/locales/pl.json
-index 522fad4d6f68e36f85b6e5ead7dbd8cea44fc1b0..9d85838601ff8bd1f12acbd7d695b4fab4c8fcc7 100644
+index 104a3fb4fcc4c45eed194c75c914ea3f5ee86408..eab41f9980c2e02119d2e3107322739aeb075f90 100644
 --- a/src/locales/pl.json
 +++ b/src/locales/pl.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "Niski limit",
        "legacyReasonManual": "Reset ręczny",
        "legacyReasonCheck": "Sprawdzenie w tle"
@@ -8205,10 +8213,10 @@ index 522fad4d6f68e36f85b6e5ead7dbd8cea44fc1b0..9d85838601ff8bd1f12acbd7d695b4fa
    },
    "githubCopilot": {
 diff --git a/src/locales/pt-br.json b/src/locales/pt-br.json
-index bccbb09dd48ecf15f9c870e187caed5bd0a368df..e0e8ff204837bb8404a8959071755c7cdd48521e 100644
+index 0ed49c3051d5527dfe7c970ea3a2d105bab768d2..97870e37c450bf71af2959910c6273dfb66677a6 100644
 --- a/src/locales/pt-br.json
 +++ b/src/locales/pt-br.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "Cota baixa",
        "legacyReasonManual": "Redefinição manual",
        "legacyReasonCheck": "Verificação em segundo plano"
@@ -8327,10 +8335,10 @@ index bccbb09dd48ecf15f9c870e187caed5bd0a368df..e0e8ff204837bb8404a8959071755c7c
    },
    "githubCopilot": {
 diff --git a/src/locales/ru.json b/src/locales/ru.json
-index fc643458f26442cad81b4794bd8384a25854dc51..3e2b116ae51c4672913731937ff43d150fc59b51 100644
+index b022da341d7532af9ffcfd97e8b278f17fd97efc..47b1785404d824bbb634ca0c1858fa5567724562 100644
 --- a/src/locales/ru.json
 +++ b/src/locales/ru.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "Низкая квота",
        "legacyReasonManual": "Ручной сброс",
        "legacyReasonCheck": "Фоновая проверка"
@@ -8449,10 +8457,10 @@ index fc643458f26442cad81b4794bd8384a25854dc51..3e2b116ae51c4672913731937ff43d15
    },
    "githubCopilot": {
 diff --git a/src/locales/tr.json b/src/locales/tr.json
-index 56bc969af250d957222fcd570a231f3474cd8307..d1fe68cd5450bc0f0e12bd4e32c2048d7ab41265 100644
+index d75edca00f0de6453489937f69c7fb7ebdc60d05..0e26e88e8b88c926a319343be3ff9adc95718778 100644
 --- a/src/locales/tr.json
 +++ b/src/locales/tr.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "Düşük kota",
        "legacyReasonManual": "Elle sıfırlama",
        "legacyReasonCheck": "Arka plan kontrolü"
@@ -8571,10 +8579,10 @@ index 56bc969af250d957222fcd570a231f3474cd8307..d1fe68cd5450bc0f0e12bd4e32c2048d
    },
    "githubCopilot": {
 diff --git a/src/locales/vi.json b/src/locales/vi.json
-index acb406942dfe7a8f29daaf5b9728732d8ab5966d..2a73e12ba029c673dc3929ed166c8a9a4031679f 100644
+index 8127336c0b1fcde48be8b7ddf95ba96aaf8a67e0..b99cf95d12520da274a61515f81e107dce65510f 100644
 --- a/src/locales/vi.json
 +++ b/src/locales/vi.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "Hạn mức thấp",
        "legacyReasonManual": "Đặt lại thủ công",
        "legacyReasonCheck": "Kiểm tra nền"
@@ -8693,10 +8701,10 @@ index acb406942dfe7a8f29daaf5b9728732d8ab5966d..2a73e12ba029c673dc3929ed166c8a9a
    },
    "githubCopilot": {
 diff --git a/src/locales/zh-CN.json b/src/locales/zh-CN.json
-index c7646eeab3490d28e778c14c7a2afeb6497c6aec..f4540585d135219ea07e84379f6b8230046e5ded 100644
+index a268dfc2ca3941bf48f9bec12bd921c1be853a3a..00f0cbdc30911193372c918d1789110b9836d267 100644
 --- a/src/locales/zh-CN.json
 +++ b/src/locales/zh-CN.json
-@@ -7622,6 +7622,117 @@
+@@ -7666,6 +7666,117 @@
        "legacyReasonQuota": "低额度使用",
        "legacyReasonManual": "手动重置",
        "legacyReasonCheck": "后台检查"
@@ -8815,10 +8823,10 @@ index c7646eeab3490d28e778c14c7a2afeb6497c6aec..f4540585d135219ea07e84379f6b8230
    },
    "codebuddy": {
 diff --git a/src/locales/zh-tw.json b/src/locales/zh-tw.json
-index aefef237b746854a6f721bf9c011ec88ec6a8add..ac1c8db2ddcf698e82128a65a2b953d34f38c505 100644
+index 56ce32e25d1a3daf4a772896e6ee95f1d0ec37d4..d0a38b88678614123957a6a57fa79f8f2dddc256 100644
 --- a/src/locales/zh-tw.json
 +++ b/src/locales/zh-tw.json
-@@ -7377,6 +7377,117 @@
+@@ -7414,6 +7414,117 @@
        "legacyReasonQuota": "低額度使用",
        "legacyReasonManual": "手動重設",
        "legacyReasonCheck": "背景檢查"
@@ -9311,7 +9319,7 @@ index 5e92fea7da8be5c525bc407ceef51464d3986beb..d4d91aafad919555fcfe359cfef2fff9
      reloadState,
      removeAccountModelMappingRow,
 diff --git a/src/pages/CodexApiServiceView.tsx b/src/pages/CodexApiServiceView.tsx
-index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888a0628db6 100644
+index 44addf0807064c5f896ea4fa0b754a914d591444..ea96f9d5383511c17935ba9d2e67ff7dd14d3a34 100644
 --- a/src/pages/CodexApiServiceView.tsx
 +++ b/src/pages/CodexApiServiceView.tsx
 @@ -1,3 +1,4 @@
@@ -9319,7 +9327,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
  import { ResponsiveDisclosure } from '../components/ResponsiveDisclosure';
  import { CodexKeyMonthlyTokenAlert } from '../components/codex/CodexKeyMonthlyTokenAlert';
  import { CodexClaudeCodeSettings } from "../components/codex/CodexClaudeCodeSettings";
-@@ -50,6 +51,16 @@ import { CodexImageForwardConfig } from "../components/CodexImageForwardConfig";
+@@ -51,6 +52,16 @@ import { CodexImageForwardConfig } from "../components/CodexImageForwardConfig";
  import { CodexImageModelSelect } from "../components/CodexImageModelConfig";
  import { CodexAccountPoolHealthModal } from "../components/CodexAccountPoolHealthModal";
  import { CodexNamedAccountPools } from "../components/codex/CodexNamedAccountPools";
@@ -9336,7 +9344,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
  import { CodexStatsRangePicker } from "../components/CodexStatsRangePicker";
  import { CodexUsageTrend } from "../components/codex/CodexUsageTrend";
  import { CodexApiServiceAddAccount } from "../components/codex/CodexApiServiceAddAccount";
-@@ -62,6 +73,7 @@ import type {
+@@ -63,6 +74,7 @@ import type {
    CodexLocalAccessUsageStats,
  } from "../types/codexLocalAccess";
  import "./CodexApiServicePage.css";
@@ -9344,7 +9352,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
  import type {
    CopyField,
    useCodexApiServicePageController,
-@@ -77,6 +89,7 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
+@@ -78,6 +90,7 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
      dismissInspectionNotice,
      accessScopeOptions,
      accountConcurrencyWaitDraft,
@@ -9352,7 +9360,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
      accountModelMappingDrafts,
      accountModelMappingError,
      accountModelMappingsOpen,
-@@ -211,6 +224,20 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
+@@ -212,6 +225,20 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
      pricingRepriceProgress,
      pricingRepriceStatusText,
      proxyInput,
@@ -9373,7 +9381,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
      quotaPoolSummary,
      reloadState,
      removeAccountModelMappingRow,
-@@ -329,6 +356,23 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
+@@ -330,6 +357,23 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
      </span>;
    };
    const displayPoolHealth = summarizeAccountPoolHealth(healthAccounts, memberIds, state, unconfirmedAccountIds);
@@ -9397,7 +9405,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
    const busy = controllerBusy;
    const claudeCodeAliasDraft = activeTab === "models" && collection?.accountIds.length
      ? appendClaudeCodeModelAliases(modelAliasesText, modelIds)
-@@ -1662,6 +1706,22 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
+@@ -1663,6 +1707,22 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
          {activeTab === "accounts" && (
            <div className="codex-api-service-grid accounts">
              {overload.error && <p role="status">{t("codex.overload.countUnavailable")}</p>}
@@ -9420,7 +9428,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
              <section className="codex-api-service-panel">
                <div className="codex-api-service-panel-head">
                  <h2 className="codex-api-service-pool-heading">
-@@ -1728,6 +1788,17 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
+@@ -1729,6 +1789,17 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
                        parseModelRuleText(
                          accountModelRuleDrafts[account.id] ?? "",
                        ).length;
@@ -9438,7 +9446,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
                      return (
                        <div
                          key={account.id}
-@@ -1764,23 +1835,25 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
+@@ -1765,23 +1836,25 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
                              })}
                            </span>
                            <span>
@@ -9480,7 +9488,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
                            </span>
                            <span>
                              {(isCodexChatgptPlanAccount(account) || Boolean(collection?.officialAccountBindings?.[account.id]))
-@@ -1813,6 +1886,28 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
+@@ -1814,6 +1887,28 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
                              </span>
                            )}
                          </div>
@@ -9509,7 +9517,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
                          {collection && !collection.officialAccountBindings?.[account.id]
                            && collection.accountIds.includes(account.id)
                            && !isCodexApiKeyAccount(account) && !isCodexAgentIdentityAccount(account)
-@@ -2311,21 +2406,25 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
+@@ -2313,21 +2408,25 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
                              })}
                            </span>
                            <span>
@@ -9550,7 +9558,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
                            </span>
                            <span>
                              {(isCodexChatgptPlanAccount(account) || Boolean(collection?.officialAccountBindings?.[account.id]))
-@@ -3713,6 +3812,7 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
+@@ -3715,6 +3814,7 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
          isOpen={healthModalOpen}
          accountIds={memberIds}
          pausedAccountIds={collection?.pausedAccountIds}
@@ -9558,7 +9566,7 @@ index 038153a130cd7993dc65f3562ec36a5ae720e337..c91b9ca32a7bb9aea9087d631cddf888
          officialAccountBindings={collection?.officialAccountBindings}
          accounts={healthAccounts}
          unconfirmedAccountIds={unconfirmedAccountIds}
-@@ -3732,6 +3832,17 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
+@@ -3734,6 +3834,17 @@ export function CodexApiServiceView(props: CodexApiServiceViewProps) {
          }}
        />
  
@@ -9615,10 +9623,10 @@ index 12d546620ea574f046411121c14d50871f8fb317..9b5181a22e5225aba20203dd942b68d4
  
  export const ABNORMAL_LOCAL_ACCESS_ACCOUNT_FAILURE_CATEGORIES = new Set([
 diff --git a/src/pages/useCodexAccountsLocalAccessController.tsx b/src/pages/useCodexAccountsLocalAccessController.tsx
-index 2f4512ee85d4097f0dc2c5954e19a89a23c09b59..7242d5a03605f2f16fdd44d6b072d7bf859f7375 100644
+index f6fdb8b3d8dbdf0f8ec203e594ef62f7ad4c8c0d..d4b54fc63f1adba38ce7bf2febacf07b3f0c4e42 100644
 --- a/src/pages/useCodexAccountsLocalAccessController.tsx
 +++ b/src/pages/useCodexAccountsLocalAccessController.tsx
-@@ -634,7 +634,8 @@ export function useCodexAccountsLocalAccessController(context: Pick<ReturnType<t
+@@ -639,7 +639,8 @@ export function useCodexAccountsLocalAccessController(context: Pick<ReturnType<t
        localAccessAccountPoolHealthSummary.available <
        localAccessAccountPoolHealthSummary.total - localAccessAccountPoolHealthSummary.unconfirmed ||
        localAccessAccountPoolHealthSummary.abnormal > 0 ||

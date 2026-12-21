@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const { resolveConflicts, parsePins, infer } = require('./overlay-repair.cjs');
 
 const upstream = 'jlcodes99/cockpit-tools';
 const remote = 'https://github.com/' + upstream + '.git';
@@ -67,7 +68,7 @@ function plan(input, release, resolve, force = false, publish = false) {
   return { tag, commit, build: force || tested?.commit !== commit || tested?.tag !== tag ||
       tested?.patchSha256 !== base.patchSha256 || (publish && !tested?.published) };
 }
-function stage(input, candidate, dir, url = remote) {
+function stage(input, candidate, dir, url = remote, repair) {
   const { base, patch } = input;
   if (compare(candidate.tag, base.tag) < 0) throw Error('Refusing downgrade');
   fs.mkdirSync(dir);
@@ -79,13 +80,16 @@ function stage(input, candidate, dir, url = remote) {
     if (git(dir, 'rev-parse', pin.tag + '^{commit}') !== sha(pin.commit))
       throw Error('Upstream tag/commit mismatch');
   git(dir, 'checkout', '--quiet', '--detach', candidate.commit);
-  // No checkout of the patch repository as an upstream tree, and no upstream
-  // Git objects or regenerated diff are committed back to the public repo.
+  // The release tree is rebuilt independently on Linux and Windows. Only
+  // plan may make a new decision; every other job replays content hashes.
   try {
     git(dir, 'apply', '--index', '--3way', '--whitespace=nowarn', patch);
   } catch {
     const conflicts = git(dir, 'diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
-    throw Error('Overlay conflict; previous version retained. ' + JSON.stringify(conflicts));
+    if (!repair || !conflicts.length)
+      throw Error('Overlay conflict; previous version retained. ' + JSON.stringify(conflicts));
+    console.log('Conflicts on ' + candidate.tag + ': ' + JSON.stringify(conflicts));
+    resolveConflicts(dir, git, conflicts, repair);
   }
   git(dir, 'diff', '--cached', '--check');
   const changed = git(dir, 'diff', '--cached', '--name-only').split('\n');
@@ -111,7 +115,13 @@ function main(command) {
     const release = JSON.parse(execFileSync('gh', ['api', 'repos/' + upstream + '/releases/latest'], { encoding: 'utf8' }));
     const result = plan(input, release, t => resolveTag(remote, t), process.env.GITHUB_EVENT_NAME === 'workflow_dispatch', process.env.PUBLISH === 'true');
     if (result.build) {
-      result.tree = stage(input, result, work);
+      const used = {};
+      const pins = input.tested?.patchSha256 === input.base.patchSha256 ?
+        parsePins(JSON.stringify(input.tested.repairs)) : {};
+      const decide = process.env.GUARD_OVERLAY_AI === 'false' ? undefined : infer;
+      console.log('Checking upstream ' + result.tag + ' ' + result.commit);
+      result.tree = stage(input, result, work, remote, { pins, used, decide });
+      result.repairs = JSON.stringify(used);
       const published = input.tested?.tag === result.tag && input.tested?.published === true;
       if (published && input.tested.tree !== result.tree) throw Error('Published tag is immutable; use a new version');
       result.publish = !published && process.env.PUBLISH === 'true';
@@ -119,13 +129,17 @@ function main(command) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(result).map(([k, v]) => k + '=' + v + '\n').join(''));
     console.log(result.build ? 'Candidate: ' + result.tag + ' ' + result.commit : 'Already tested: ' + result.tag);
   } else if (command === 'stage') {
-    stage(input, { tag, commit: sha(commit), tree: sha(tree) }, work);
+    const used = {}, pins = parsePins(process.env.REPAIRS);
+    stage(input, { tag, commit: sha(commit), tree: sha(tree) }, work, remote, { pins, used });
+    if (Object.keys(used).length !== Object.keys(pins).length) throw Error('Unused repair pin');
   } else if (command === 'promote') {
     // Use only the trusted plan outputs here, not the candidate build metadata.
     if (compare(tag, input.tested?.tag || input.base.tag) < 0 || resolveTag(remote, tag) !== sha(commit))
       throw Error('The tested commit is no longer at the expected tag');
+    const repairs = parsePins(process.env.REPAIRS);
     fs.writeFileSync(input.testedPath, JSON.stringify({
       tag, commit, tree: sha(tree), patchSha256: input.base.patchSha256,
+      ...(Object.keys(repairs).length ? { repairs } : {}),
       published: process.env.PUBLISH === 'true' || (input.tested?.tree === tree && input.tested?.published === true),
     }, null, 2) + '\n');
   } else throw Error('Expected plan, stage or promote');

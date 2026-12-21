@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '19 */6 * * *'
   workflow_dispatch:
+    inputs:
+      verify_ai:
+        description: Also exercise the real local model on a sample merge before building
+        type: boolean
+        default: false
 
 concurrency:
   group: guard-overlay-stable
@@ -16,13 +21,14 @@ jobs:
   plan:
     if: github.repository == 'shiyi1290-cmd/Cockpit-Guard' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 35
     outputs:
       build: ${{ steps.plan.outputs.build }}
       publish: ${{ steps.plan.outputs.publish }}
       tag: ${{ steps.plan.outputs.tag }}
       commit: ${{ steps.plan.outputs.commit }}
       tree: ${{ steps.plan.outputs.tree }}
+      repairs: ${{ steps.plan.outputs.repairs }}
       resources: ${{ steps.resources.outputs.resources }}
     steps:
       - uses: actions/checkout@v4
@@ -31,12 +37,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test scripts/overlay.test.cjs
+      - run: node --test scripts/overlay.test.cjs scripts/overlay-repair.test.cjs
+        env:
+          GUARD_AI_SMOKE: ${{ inputs.verify_ai && vars.GUARD_OVERLAY_AI != 'false' }}
       - run: python3 scripts/overlay-package-test.py
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH: ${{ vars.GUARD_OVERLAY_PUBLISH }}
+          GUARD_OVERLAY_AI: ${{ vars.GUARD_OVERLAY_AI }}
         run: node scripts/overlay.cjs plan
       - id: resources
         if: steps.plan.outputs.build == 'true'
@@ -51,6 +60,7 @@ jobs:
       TAG: ${{ needs.plan.outputs.tag }}
       COMMIT: ${{ needs.plan.outputs.commit }}
       TREE: ${{ needs.plan.outputs.tree }}
+      REPAIRS: ${{ needs.plan.outputs.repairs }}
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       CARGO_PROFILE_TEST_DEBUG: '0'
       CARGO_BUILD_JOBS: '3'
@@ -63,6 +73,7 @@ jobs:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
       - run: node scripts/overlay.cjs stage
+      - run: node scripts/overlay-contracts.cjs
       - name: Install Tauri build dependencies
         run: |
           sudo apt-get update
@@ -83,11 +94,13 @@ jobs:
         run: |
           set -euo pipefail
           suites=(codex_quality_guard quality_guard_gateway_tests)
-          cargo test --locked --package cockpit-tools --lib -- "${suites[@]}" \
+          upstream=astra_audio_rejected_candidate_keeps_cursor_and_session_until_accepted
+          cargo test --locked --package cockpit-tools --lib -- "${suites[@]}" "$upstream" \
             --test-threads=3 | tee "$RUNNER_TEMP/guard-tests.log"
           for suite in "${suites[@]}"; do
             grep -Eq "^test .*::${suite}::.* [.][.][.] ok$" "$RUNNER_TEMP/guard-tests.log"
           done
+          grep -Eq "^test .*::native_owner_quota_tests::${upstream} [.][.][.] ok$" "$RUNNER_TEMP/guard-tests.log"
 
   windows:
     needs: [plan, gate]
@@ -100,6 +113,7 @@ jobs:
       TAG: ${{ needs.plan.outputs.tag }}
       COMMIT: ${{ needs.plan.outputs.commit }}
       TREE: ${{ needs.plan.outputs.tree }}
+      REPAIRS: ${{ needs.plan.outputs.repairs }}
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       CARGO_BUILD_JOBS: '3'
     steps:
@@ -152,6 +166,7 @@ jobs:
       TAG: ${{ needs.plan.outputs.tag }}
       COMMIT: ${{ needs.plan.outputs.commit }}
       TREE: ${{ needs.plan.outputs.tree }}
+      REPAIRS: ${{ needs.plan.outputs.repairs }}
       PUBLISH: ${{ needs.plan.outputs.publish }}
       RESOURCES: ${{ needs.plan.outputs.resources }}
       ZIP_SHA: ${{ needs.windows.outputs.zipsha }}
@@ -196,3 +211,42 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -m "Verify Guard overlay on $TAG ($COMMIT)"
           git push origin HEAD:refs/heads/main
+
+  notify:
+    needs: [plan, gate, windows, promote]
+    if: >-
+      always() && !cancelled() && github.repository == 'shiyi1290-cmd/Cockpit-Guard' &&
+      github.ref == 'refs/heads/main' &&
+      (contains(needs.*.result, 'failure') || needs.promote.result == 'success')
+    permissions:
+      issues: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Keep one owner-assigned report for failed updates; close on recovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.plan.result }}
+          GATE: ${{ needs.gate.result }}
+          WINDOWS: ${{ needs.windows.result }}
+          PROMOTE: ${{ needs.promote.result }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY/issues"
+          title='[Guard] 自动跟版失败'
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          id=$(gh api --paginate "$repo?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '.[] | select(.pull_request == null and .title == "[Guard] 自动跟版失败" and .user.login == "github-actions[bot]") | .number' | head -n 1)
+          if [[ "$PROMOTE" == success ]]; then
+            if [[ -n "$id" ]]; then
+              gh api -X POST "$repo/$id/comments" -f body="跟版已恢复：[运行记录]($url)。" --silent
+              gh api -X PATCH "$repo/$id" -f state=closed --silent
+            fi
+          else
+            body="自动更新未完成。合并：$PLAN；回归：$GATE；打包：$WINDOWS；发布：$PROMOTE。请核对[运行日志]($url)。"
+            if [[ -n "$id" ]]; then
+              gh api -X PATCH "$repo/$id" -f body="$body" --silent
+            else
+              gh api -X POST "$repo" -f title="$title" -f body="$body" -f "assignees[]=$GITHUB_REPOSITORY_OWNER" --silent
+            fi
+          fi
