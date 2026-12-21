@@ -44,10 +44,13 @@ test('real Git conflict: plan once, replay the same tree, fail closed on decline
     fs.writeFileSync(full, value);
   };
   const src = 'src/App.tsx', feature = 'src-tauri/src/modules/codex_quality_guard/mod.rs';
+  const context = 'const runPromptCheck = (runtime?: Runtime) =>\n' +
+    '  isWindowsPlatform() ? checkOverlay(currentVersion) : runUpdaterCheck(runtime);\n' +
+    'const runtimeInfo = await loadUpdateRuntimeInfo();\nconst prompts = [\n';
   const release = (version, line) => {
     put('package.json', JSON.stringify({version}));
     put('src-tauri/tauri.conf.json', JSON.stringify({version,identifier:'com.jlcodes.cockpit-tools'}));
-    put(src, 'const f = [\n' + line + '];\n');
+    put(src, context + line + '];\n');
     git('add','.');
     git('commit','-qm',version);
     git('tag','v'+version);
@@ -55,7 +58,7 @@ test('real Git conflict: plan once, replay the same tree, fail closed on decline
   };
   git('init','-q');
   const input = { base:release('1.6.3', base), patch:path.join(root,'guard.patch') };
-  put(src, 'const f = [\n'+guard+'];\n');
+  put(src, context+guard+'];\n');
   put(feature, '// Guard\n');
   git('add','.');
   fs.writeFileSync(input.patch,git('diff','--cached','--full-index'));
@@ -69,7 +72,7 @@ test('real Git conflict: plan once, replay the same tree, fail closed on decline
     assert.deepEqual(tasks[0].choices,[merged]);
     return process.env.GUARD_AI_SMOKE === 'true' ? infer(tasks) : [1];
   }});
-  assert.equal(fs.readFileSync(path.join(root,'run1',src),'utf8'),'const f = [\n'+merged+'];\n');
+  assert.equal(fs.readFileSync(path.join(root,'run1',src),'utf8'),context+merged+'];\n');
   assert.equal(Object.keys(pins).length,1);
   const replay = {};
   assert.equal(run({pins:parsePins(JSON.stringify(pins)),used:replay}, {...target,tree}),tree);
