@@ -1,7 +1,7 @@
 {
-  "tag": "v1.6.5",
-  "commit": "9b732afbf5656bda0f83c40113b393d16033667f",
-  "tree": "aedb67e80e3946f6774fe3b6ceb8dcf5d3f1ca98",
-  "patchSha256": "04539fd7645da7f09c637e156dd7e1cb3e181746a0930f4a14e51e5b8ebfa7a5",
+  "tag": "v1.6.6",
+  "commit": "bb68502ad7ea9a04fc86965e2622787ae8a7470d",
+  "tree": "5cd1bcb71d212ad291ac2651eb8408a8d5055dfb",
+  "patchSha256": "5bf74bac7b116e4032cd20c8a0448aaa7962a0288ba9bd30690b0312c0106daa",
   "published": true
 }
