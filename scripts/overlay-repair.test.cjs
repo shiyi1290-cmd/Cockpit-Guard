@@ -47,10 +47,10 @@ test('real Git conflict: plan once, replay the same tree, fail closed on decline
   const context = 'const runPromptCheck = (runtime?: Runtime) =>\n' +
     '  isWindowsPlatform() ? checkOverlay(currentVersion) : runUpdaterCheck(runtime);\n' +
     'const runtimeInfo = await loadUpdateRuntimeInfo();\nconst prompts = [\n';
-  const release = (version, line) => {
+  const release = (version, line, eol = '\n', header = '') => {
     put('package.json', JSON.stringify({version}));
     put('src-tauri/tauri.conf.json', JSON.stringify({version,identifier:'com.jlcodes.cockpit-tools'}));
-    put(src, context + line + '];\n');
+    put(src, (header + context + line + '];\n').replaceAll('\n', eol));
     git('add','.');
     git('commit','-qm',version);
     git('tag','v'+version);
@@ -82,5 +82,22 @@ test('real Git conflict: plan once, replay the same tree, fail closed on decline
   assert.throws(() => run({pins:{},used:{},decide:()=>['return 1;']}), /invalid choice/);
   assert.throws(() => run({pins:{[Object.keys(pins)[0]]:'f'.repeat(64)},used:{}}), /pin mismatch/);
   assert.throws(() => run({pins,used:{}}, {...target,tree:'b'.repeat(40)}), /tree mismatch/);
+  // v1.6.6 moved an otherwise unchanged settings block and converted the
+  // entire file to CRLF. A deterministic merge must not invoke inference.
+  const header = '// split the settings panels\n';
+  const moved = release('1.6.6', base, '\r\n', header);
+  const noAI = { pins:{}, used:{}, decide:() => assert.fail('Unexpected model call') };
+  const movedTree = run(noAI, moved);
+  assert.deepEqual(noAI.used, {});
+  const readResult = () => fs.readFileSync(path.join(root, 'run'+count, src), 'utf8');
+  assert.equal(readResult(), (header + context + guard + '];\n').replaceAll('\n', '\r\n'));
+  assert.equal(run({pins:{},used:{}}, {...moved, tree:movedTree}), movedTree);
+
+  // A genuine conflicting edit underneath the EOL change must still be
+  // reviewed, and a refusal must still stop publication.
+  const edited = release('1.6.7', upstream, '\r\n');
+  assert.throws(() => run({pins:{},used:{},decide:()=>[0]}, edited), /declined/);
+  assert.equal(typeof run({pins:{},used:{},decide:()=>[1]}, edited), 'string');
+  assert.equal(readResult(), (context + merged + '];\n').replaceAll('\n', '\r\n'));
   assert.equal(git('status','--short'),'');
 });

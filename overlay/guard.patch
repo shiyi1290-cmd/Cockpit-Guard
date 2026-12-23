@@ -9585,7 +9585,7 @@ index 44addf0807064c5f896ea4fa0b754a914d591444..ea96f9d5383511c17935ba9d2e67ff7d
          isOpen={memberModalOpen}
          pageActive={props.active}
 diff --git a/src/pages/SettingsGeneralPanel.tsx b/src/pages/SettingsGeneralPanel.tsx
-index e4a09bae3c04622dab3505e43999fa2893791129..c81e41689b4a45e32fd0ac2cce2be69cdd2f2a79 100644
+index e4a09bae3c04622dab3505e43999fa2893791129..47812cbcdb56f001814a596176ef92fe0c6f1999 100644
 --- a/src/pages/SettingsGeneralPanel.tsx
 +++ b/src/pages/SettingsGeneralPanel.tsx
 @@ -714,12 +714,18 @@ export function SettingsGeneralPanel(props: SettingsPageViewProps) {
@@ -9594,7 +9594,7 @@ index e4a09bae3c04622dab3505e43999fa2893791129..c81e41689b4a45e32fd0ac2cce2be69c
                    <div className="row-title">{t('settings.general.autoUpdate')}</div>
 -                  <div className="row-desc">{t('settings.general.autoUpdateDesc')}</div>
 +                  <div className="row-desc">
-+                    {isWindows
++                    {props.isWindows
 +                      ? language.startsWith('zh')
 +                        ? '便携版仅支持手动下载，不会在后台安装更新。'
 +                        : 'Portable updates require a manual download. Nothing is installed in the background.'
@@ -9605,8 +9605,8 @@ index e4a09bae3c04622dab3505e43999fa2893791129..c81e41689b4a45e32fd0ac2cce2be69c
                    <SettingsDropdown
 -                    value={autoInstall ? 'true' : 'false'}
 -                    disabled={!autoInstallLoaded}
-+                    value={!isWindows && autoInstall ? 'true' : 'false'}
-+                    disabled={isWindows || !autoInstallLoaded}
++                    value={!props.isWindows && autoInstall ? 'true' : 'false'}
++                    disabled={props.isWindows || !autoInstallLoaded}
                      options={[
                        { value: 'false', label: t('settings.general.autoUpdateOff') },
                        { value: 'true', label: t('settings.general.autoUpdateOn') },

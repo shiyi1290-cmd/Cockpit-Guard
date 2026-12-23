@@ -6,6 +6,9 @@ const path = require('node:path');
 // These checks live outside the candidate tree, so a merge cannot edit its own gates.
 function checkContracts(root) {
   const ui = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+  const settings = fs.readFileSync(path.join(root, 'src/pages/SettingsGeneralPanel.tsx'), 'utf8');
+  assert.match(settings, /value=\{!props\.isWindows && autoInstall \? 'true' : 'false'\}/);
+  assert.match(settings, /disabled=\{props\.isWindows \|\| !autoInstallLoaded\}/);
   const routes = fs.readFileSync(path.join(root, 'src-tauri/src/modules/codex_local_access_native_routes.rs'), 'utf8');
   assert.match(routes, /if service_account_paused\(&collection, &entry.account\)\s*\{\s*return None;/);
   const select = routes.indexOf('async fn native_select_route_once');

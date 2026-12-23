@@ -91,7 +91,7 @@ function stage(input, candidate, dir, url = remote, repair) {
     console.log('Conflicts on ' + candidate.tag + ': ' + JSON.stringify(conflicts));
     resolveConflicts(dir, git, conflicts, repair);
   }
-  git(dir, 'diff', '--cached', '--check');
+  git(dir, '-c', 'core.whitespace=cr-at-eol', 'diff', '--cached', '--check');
   const changed = git(dir, 'diff', '--cached', '--name-only').split('\n');
   if (!changed.includes('src-tauri/src/modules/codex_quality_guard/mod.rs') ||
       changed.some(f => !/^(?:src\/|src-tauri\/src\/|index\.html$)/.test(f)))
