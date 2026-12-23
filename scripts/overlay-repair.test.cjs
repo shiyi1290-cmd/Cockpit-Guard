@@ -70,7 +70,29 @@ test('real Git conflict: plan once, replay the same tree, fail closed on decline
   const tree = run({ pins:{}, used:pins, decide: tasks => {
     assert.equal(tasks.length,1);
     assert.deepEqual(tasks[0].choices,[merged]);
-    return process.env.GUARD_AI_SMOKE === 'true' ? infer(tasks) : [1];
+    if (process.env.GUARD_AI_SMOKE !== 'true') return [1];
+    // One model load covers ranking, abstention, and order-sensitive edits.
+    const settings = {
+      name:'src/options.ts', before:'function options() {\n', after:'}\n',
+      base:'  return { timeout: 60, auto: true };\n',
+      upstream:'  return { timeout: 120, auto: true };\n',
+      guard:'  return { timeout: 60, auto: false };\n',
+    };
+    const routing = {
+      name:'src/route.rs', before:'fn next() -> Result<()> {\n', after:'    Ok(())\n}\n',
+      base:'    commit();\n', upstream:'    rotate();\n', guard:'    check_member()?;\n    commit();\n',
+      choices:['    rotate();\n    check_member()?;\n', '    check_member()?;\n    rotate();\n'],
+    };
+    const answers = infer([
+      tasks[0],
+      { ...tasks[0], choices: [upstream, merged] },
+      { ...tasks[0], choices: [upstream, guard] },
+      { ...settings, choices: [settings.base, '  return { timeout: 120, auto: false };\n'] },
+      routing,
+      { ...settings, choices: ['  return { timeout: 30, auto: false };\n', settings.upstream] },
+    ]);
+    assert.deepEqual(answers, [1, 2, 0, 2, 2, 0], 'Keep both edits in order, or decline');
+    return [answers[0]];
   }});
   assert.equal(fs.readFileSync(path.join(root,'run1',src),'utf8'),context+merged+'];\n');
   assert.equal(Object.keys(pins).length,1);

@@ -6,9 +6,9 @@
 
 - 若 Git 把换行格式变化误判成整份文件冲突，先用同一换行格式重新三方合并，再保留新版文件原有的 LF 或 CRLF。此步骤不调用模型；如果仍有代码冲突，才进入下面的候选选择流程。混合换行、二进制或非法 UTF-8 文件须人工检查。
 - 每 6 小时检查官方稳定版。先用 Git 三方合并；无冲突不下载模型。新冲突只处理源文件里可保留双方改动的局部合并，如移动新增代码块、合并函数改名和新增参数。一次最多 8 处；测试、构建脚本、二进制、文件增删冲突和没有合适候选的改动留给人工处理。
-- 在 GitHub 的 Linux 运行器上校验并运行 [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b11494) 和 [Qwen2.5-Coder-7B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/tree/13fb94bfda8c8cf22497dc57b78f391a9acb426a)。模型只看冲突片段和附近代码，不接收仓库令牌，只能选择候选编号或拒绝。无需额外 API 密钥。将 Actions 变量 `GUARD_OVERLAY_AI` 设为 `false` 可停止新推理，已验证的选择仍可重放。
+- 在 GitHub 的 Linux 运行器上按需下载并校验 [llama.cpp b12847](https://github.com/ggml-org/llama.cpp/releases/tag/b12847) 和 [MiniCPM5-15B-A2.5B Q4_K_M](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF/tree/b88a7997e986940c7c55bb6f584ff73d2322ae66)（约 9.12 GB）。模型在 CPU 上运行，每处冲突最多分配 512 个思考 token，只看冲突片段和附近代码，不接收仓库令牌，只能选择候选编号或拒绝。脚本先排除仅复制原文或单方改动的候选（忽略首尾空白），保留原编号。没有合格候选时直接转人工。无需额外 API 密钥。将 Actions 变量 `GUARD_OVERLAY_AI` 设为 `false` 可停止新推理，已验证的选择仍可重放。
 - Linux 回归与 Windows 打包按片段、选项和整棵 Git 树的哈希重放同一份结果，不重新调用模型。测试还核对账号延迟轮转、暂停账号拦截和 Windows 便携版更新入口。只有全部通过才进入原发布流程，在 `tested.json` 记录通过的选择哈希；不会把模型输出当作代码提交。
-- 模型拒绝、下载或测试失败时不发布候选包。GitHub Actions 会给仓库所有者分配一个跟踪 Issue，后续失败更新同一条，成功后关闭。邮件取决于个人 GitHub 通知设置。手动运行时勾选 `verify_ai` 可额外用真实模型重放一次示例冲突，后续仍按原发布开关执行。
+- 模型拒绝、下载或测试失败时不发布候选包。GitHub Actions 会给仓库所有者分配一个跟踪 Issue，后续失败更新同一条，成功后关闭。邮件取决于个人 GitHub 通知设置。手动运行时勾选 `verify_ai` 会用同一次模型加载检查函数参数、设置值和账号校验顺序等 6 个样例，包括全部候选都不合适时转人工处理，后续仍按原发布开关执行。
 
 ## 集成
 
